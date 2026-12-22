@@ -1,0 +1,239 @@
+# LatticeLab
+
+Offline-first Ashby Materials Selection & 3D-Printed Cellular Lattice Mechanics Workbench.
+
+Built for the Future Materials Hackathon (https://future-materials.devpost.com/, closes Dec 26, 2026).
+
+## Problem
+
+Engineers designing 3D-printed parts need to answer three questions simultaneously:
+
+1. Which material gives the best stiffness-to-weight or strength-to-weight ratio?
+2. How does a cellular lattice infill pattern scale the effective properties?
+3. Will the part survive the intended load without yielding or fracturing?
+
+Existing tools are either cloud-dependent (breaking offline workflows), use black-box finite element solvers (overkill for early-stage design), or ignore the specific mechanics of 3D-printed cellular lattices. LatticeLab combines Ashby material selection charts, Gibson-Ashby cellular scaling laws, Halpin-Tsai composite micromechanics, and beam stress analysis into a single offline-first workbench that runs entirely in the browser with zero external dependencies.
+
+## Features
+
+### Ashby Chart Explorer
+- 27 engineering and advanced materials across 5 families (polymers, metals, composites, ceramics, metamaterials)
+- Interactive log-log bubble chart with family filtering
+- 6 exact Ashby performance indices with iso-index slope lines:
+  - Stiff tie: E/rho
+  - Stiff beam: E^(1/2)/rho
+  - Stiff plate: E^(1/3)/rho
+  - Strong tie: sigma_y/rho
+  - Strong beam: sigma_y^(2/3)/rho
+  - Strong plate: sigma_y^(1/2)/rho
+- Pareto frontier extraction for multi-objective optimization
+- Live ranking panel
+- Click any bubble to download a printable material spec sheet
+
+### Cellular Lattice Designer
+- Gibson-Ashby scaling for three architecture classes:
+  - Bending-dominated (Kelvin/cubic foam): n=2, m=1.5
+  - Stretching-dominated (octet-truss): n=1, m=1
+  - TPMS gyroid: n=1.6, m=1.35
+- Relative density range: 0.05 to 0.80
+- Print-layer anisotropy knockdown (XY vs Z build orientation)
+- Computes effective modulus E*, yield strength sigma*, elastic buckling stress, energy absorption per unit mass, and specific properties
+- Live scaling curves for all three architectures
+
+### Composite Halpin-Tsai Lab
+- Halpin-Tsai longitudinal modulus E_1 with aspect ratio dependence
+- Halpin-Tsai transverse modulus E_2
+- Tsai-Pagano quasi-isotropic laminate estimate
+- Voigt (upper) and Reuss (lower) bounds with automatic verification
+- Reinforcement efficiency metric
+- Interactive V_f slider with live curve plotting
+
+### Stress & Fracture Check
+- Cantilever and 3-point bend load cases
+- Maximum bending stress, transverse shear stress, Von Mises equivalent stress
+- Tip/midspan deflection calculation
+- Part mass estimation
+- Safety factor against yield (SF = sigma_y / sigma_vm)
+- Fracture screening via stress intensity factor K_I = sigma * sqrt(pi * a)
+- Cross-section stress heatmap visualization
+- 4 realistic presets: Drone Carbon-Lattice Arm, 3D-Printed PEEK Medical Bracket, Lightweight Aerospace Gyroid Core, Crash-Absorbing Cellular Bumper
+
+### Export
+- CSV export for materials database, rankings, lattice curves, composite curves
+- JSON export for materials and preset analyses
+- Printable HTML material spec sheets
+
+## Architecture
+
+```
+latticelab-futurematerials/
+├── index.html              # Single-page application shell
+├── styles.css              # Light/dark theme, materials-science aesthetic
+├── js/
+│   └── app.js              # UI controller, SVG chart rendering
+├── src/
+│   └── engine/
+│       ├── ashby.js        # Materials database + performance indices + Pareto
+│       ├── lattice.js      # Gibson-Ashby cellular scaling
+│       ├── composite.js    # Halpin-Tsai + Voigt/Reuss bounds
+│       ├── stress.js       # Cantilever/3-point bend + Von Mises + fracture
+│       ├── presets.js      # 4 presets + CSV/JSON/HTML export
+│       └── export.js       # Browser download helpers
+├── scripts/
+│   └── check.js            # Project hygiene verification
+├── tests/
+│   ├── ashby.test.js       # Materials DB, indices, ranking, Pareto, iso-lines
+│   ├── lattice.test.js     # Scaling laws, monotonicity, anisotropy
+│   ├── composite.test.js   # Halpin-Tsai, bounds compliance, endpoints
+│   ├── stress.test.js      # Exact stress/deflection values, Von Mises
+│   ├── presets.test.js     # Preset analysis, export formats
+│   └── project.test.js     # Hygiene: no external URLs, no randomness, etc.
+├── package.json
+├── .nojekyll               # 0-byte file for GitHub Pages
+├── README.md
+└── DEVPOST_SUBMISSION_PACK.md
+```
+
+### Design Principles
+
+1. **Zero external runtime URLs**: No CDNs, no Google Fonts, no external fetch. Pure local HTML/CSS/ES modules + SVG.
+2. **Offline-first and deterministic**: Zero `Math.random()` anywhere. All computations are pure functions of their inputs.
+3. **CPU-light**: No browser automation required. Verification via `node --test` and `node scripts/check.js`.
+4. **ES modules**: Native browser ES modules, no bundler required.
+
+## Key Equations
+
+### Ashby Performance Indices
+
+| Index | Formula | Application |
+|-------|---------|-------------|
+| Stiff tie | E/rho | Tie rods, cables |
+| Stiff beam | E^(1/2)/rho | Beams in bending |
+| Stiff plate | E^(1/3)/rho | Plates in bending |
+| Strong tie | sigma_y/rho | Tension members |
+| Strong beam | sigma_y^(2/3)/rho | Beams in bending |
+| Strong plate | sigma_y^(1/2)/rho | Plates in bending |
+
+### Gibson-Ashby Cellular Scaling
+
+```
+E* / E_s       = C1 * (rho*/rho_s)^n
+sigma* / sigma_ys = C2 * (rho*/rho_s)^m
+sigma_el*      = C3 * E_s * (rho*/rho_s)^p
+```
+
+| Architecture | n (modulus) | m (strength) | p (buckling) |
+|-------------|-------------|--------------|--------------|
+| Bending-dominated | 2 | 1.5 | 2 |
+| Stretching-dominated | 1 | 1 | 1 |
+| TPMS Gyroid | 1.6 | 1.35 | 1.8 |
+
+### Halpin-Tsai Composite Moduli
+
+```
+eta_L = (E_f/E_m - 1) / (E_f/E_m + 2*L/D)
+E_1   = E_m * (1 + 2*(L/D)*eta_L*V_f) / (1 - eta_L*V_f)
+
+eta_T = (E_f/E_m - 1) / (E_f/E_m + 2)
+E_2   = E_m * (1 + 2*eta_T*V_f) / (1 - eta_T*V_f)
+```
+
+Bounds verification: `E_Reuss <= E_HT <= E_Voigt`
+
+```
+E_Voigt = E_f*V_f + E_m*(1-V_f)           (upper bound)
+E_Reuss = 1 / (V_f/E_f + (1-V_f)/E_m)     (lower bound)
+```
+
+### Beam Stress and Von Mises
+
+```
+sigma_bend = M / W           (bending stress)
+tau_max    = 3/2 * V / A     (transverse shear, rectangular)
+sigma_vm   = sqrt(sigma_x^2 + 3*tau_xy^2)  (Von Mises)
+SF         = sigma_y / sigma_vm            (safety factor)
+K_I        = sigma * sqrt(pi * a)          (stress intensity)
+```
+
+Cantilever: `M = F*L`, `delta = F*L^3/(3*E*I)`
+3-point bend: `M = F*L/4`, `delta = F*L^3/(48*E*I)`
+
+## Installation and Usage
+
+### Prerequisites
+- Node.js >= 18.0.0 (for tests and check script only)
+- Any modern web browser (for the application)
+
+### Running the Application
+
+No build step required. Open `index.html` in any modern browser, or serve the directory:
+
+```bash
+# Option 1: Direct file open
+open index.html
+
+# Option 2: Local static server (Python)
+python3 -m http.server 8000
+
+# Option 3: Local static server (Node)
+npx serve .
+```
+
+### Running Tests
+
+```bash
+npm test
+```
+
+Expected output: **232 tests, 232 pass, 0 fail**
+
+### Running Project Checks
+
+```bash
+npm run check
+```
+
+Verifies: syntax on all JS files, zero external URLs, zero randomness, .nojekyll is 0 bytes, zero absolute user paths, zero em/en dashes in docs, AI disclosure present, all required files exist.
+
+## Testing
+
+The test suite contains **232 deterministic unit tests** across 6 test files:
+
+| Test File | Tests | Coverage |
+|-----------|-------|----------|
+| ashby.test.js | 40 | Materials DB integrity, all 6 performance indices, ranking order, Pareto optimality, iso-line geometry |
+| lattice.test.js | 38 | Architecture definitions, modulus/strength scaling, monotonicity, stretching > bending at low density, anisotropy ratios, buckling scaling, energy absorption, determinism |
+| composite.test.js | 42 | Endpoint limits (V_f=0, V_f=1), Voigt/Reuss bound compliance across full V_f range, monotonicity, aspect ratio effects, exact values, Tsai-Pagano, E1 >= E2 |
+| stress.test.js | 52 | Exact cantilever and 3-point bend values, Von Mises formula verification, stress profile shape, fracture screening, scaling laws (F, L, E, h dependence), validation errors, zero-load edge cases |
+| presets.test.js | 38 | All 4 presets, preset analysis integration, CSV/JSON export format, spec sheet generation, determinism, no external URLs in exports |
+| project.test.js | 22 | No randomness in source, no external URLs, no absolute paths, .nojekyll 0 bytes, no em/en dashes, AI disclosure, syntax validity, project structure |
+
+### Test Categories
+
+- **Ashby index ordering and Pareto optimality**: Verifies ranking correctness and that Pareto frontier members are truly non-dominated.
+- **Gibson-Ashby scaling monotonicity**: E* and sigma* strictly increase with relative density. Stretching-dominated architectures exceed bending-dominated at low density.
+- **Halpin-Tsai bound compliance**: `E_Reuss <= E_HT <= E_Voigt` verified at 101 points across V_f in [0,1] for both E_1 and E_2. Endpoint limits: V_f=0 returns E_m, V_f=1 returns E_f.
+- **Von Mises stress and deflection exact values**: Hand-computed reference values for cantilever and 3-point bend configurations.
+
+## AI-Assisted Development Disclosure
+
+This project was developed with AI assistance. The materials database, engineering equations, user interface, test suite, and documentation were generated and refined through collaborative interaction with an AI coding assistant (Mistral Vibe, built on Mistral AI models). All code was reviewed, tested, and validated by the human developer. The AI assistant contributed to:
+
+- Curating the 27-material property database from published literature values
+- Implementing the Ashby, Gibson-Ashby, Halpin-Tsai, and beam mechanics equations
+- Building the SVG-based interactive visualizations
+- Writing the 232-test deterministic test suite
+- Authoring project documentation
+
+All engineering formulas are standard published models (Ashby, Gibson-Ashby, Halpin-Tsai, Tsai-Pagano, Euler-Bernoulli beam theory). Material property values are representative literature values intended for educational and hackathon demonstration purposes, not for safety-critical engineering design.
+
+## License
+
+MIT
+
+## Acknowledgments
+
+- M.F. Ashby for materials selection methodology and performance indices
+- L.J. Gibson and M.F. Ashby for cellular solid scaling laws
+- J.C. Halpin and J.L. Kardos for the Halpin-Tsai equations
+- S.W. Tsai and E. Pagano for invariant-based composite analysis

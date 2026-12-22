@@ -1,0 +1,212 @@
+/**
+ * Gibson-Ashby Cellular Lattice & 3D-Print Infill Scaling Engine
+ * Models bending-dominated, stretching-dominated, and TPMS gyroid architectures.
+ * All equations are deterministic. Fully deterministic.
+ */
+
+// ---------------------------------------------------------------------------
+// Architecture definitions
+// n = modulus scaling exponent, m = strength scaling exponent
+// ---------------------------------------------------------------------------
+
+export const ARCHITECTURES = {
+  bending: {
+    id: 'bending',
+    name: 'Bending-Dominated (Kelvin/Cubic Foam)',
+    n: 2,      // E* / E_s = C1 * (rho_star/rho_s)^n
+    m: 1.5,    // sigma* / sigma_ys = C2 * (rho_star/rho_s)^m
+    C1: 1.0,   // modulus prefactor
+    C2: 0.3,   // strength prefactor
+    bucklingExp: 2,  // elastic buckling scales as (rho_star/rho_s)^2
+    description: 'Cell edges bend under load. Low stiffness and strength at low relative density.',
+  },
+  stretching: {
+    id: 'stretching',
+    name: 'Stretching-Dominated (Octet-Truss)',
+    n: 1,
+    m: 1,
+    C1: 0.3,
+    C2: 0.3,
+    bucklingExp: 1,
+    description: 'Cell struts carry axial loads. High stiffness and strength even at low relative density.',
+  },
+  gyroid: {
+    id: 'gyroid',
+    name: 'TPMS Gyroid',
+    n: 1.6,
+    m: 1.35,
+    C1: 0.45,
+    C2: 0.35,
+    bucklingExp: 1.8,
+    description: 'Triply Periodic Minimal Surface. Smooth, shear-friendly, excellent energy absorption.',
+  },
+};
+
+// Print-layer anisotropy knockdown factors (XY vs Z build orientation)
+export const ANISOTROPY = {
+  XY: { modulus: 1.0,  strength: 1.0,  label: 'XY (in-plane)' },
+  Z:  { modulus: 0.75, strength: 0.65, label: 'Z (build direction)' },
+};
+
+// ---------------------------------------------------------------------------
+// Core Gibson-Ashby scaling functions
+// ---------------------------------------------------------------------------
+
+/**
+ * Compute effective modulus of a cellular lattice.
+ * E* = C1 * E_s * (rho_star/rho_s)^n * anisotropyKnockdown
+ * @param {number} Es - solid modulus (GPa)
+ * @param {number} relDensity - relative density rho_star/rho_s in [0.05, 0.80]
+ * @param {string} archId - 'bending' | 'stretching' | 'gyroid'
+ * @param {string} orientation - 'XY' | 'Z'
+ * @returns {number} effective modulus E* (GPa)
+ */
+export function effectiveModulus(Es, relDensity, archId = 'bending', orientation = 'XY') {
+  validateRelDensity(relDensity);
+  const arch = ARCHITECTURES[archId];
+  if (!arch) throw new Error(`Unknown architecture: ${archId}`);
+  const aniso = ANISOTROPY[orientation];
+  if (!aniso) throw new Error(`Unknown orientation: ${orientation}`);
+
+  return arch.C1 * Es * Math.pow(relDensity, arch.n) * aniso.modulus;
+}
+
+/**
+ * Compute effective yield strength of a cellular lattice.
+ * sigma* = C2 * sigma_ys * (rho_star/rho_s)^m * anisotropyKnockdown
+ * @param {number} sigmaYs - solid yield strength (MPa)
+ * @param {number} relDensity - relative density
+ * @param {string} archId - architecture id
+ * @param {string} orientation - 'XY' | 'Z'
+ * @returns {number} effective yield strength sigma* (MPa)
+ */
+export function effectiveStrength(sigmaYs, relDensity, archId = 'bending', orientation = 'XY') {
+  validateRelDensity(relDensity);
+  const arch = ARCHITECTURES[archId];
+  if (!arch) throw new Error(`Unknown architecture: ${archId}`);
+  const aniso = ANISOTROPY[orientation];
+  if (!aniso) throw new Error(`Unknown orientation: ${orientation}`);
+
+  return arch.C2 * sigmaYs * Math.pow(relDensity, arch.m) * aniso.strength;
+}
+
+/**
+ * Compute elastic buckling stress of a cellular lattice.
+ * sigma_el* = C3 * E_s * (rho_star/rho_s)^bucklingExp
+ * @param {number} Es - solid modulus (GPa)
+ * @param {number} relDensity - relative density
+ * @param {string} archId - architecture id
+ * @returns {number} elastic buckling stress (MPa)
+ */
+export function elasticBucklingStress(Es, relDensity, archId = 'bending') {
+  validateRelDensity(relDensity);
+  const arch = ARCHITECTURES[archId];
+  if (!arch) throw new Error(`Unknown architecture: ${archId}`);
+
+  // Buckling stress in MPa: E_s in GPa -> convert to MPa (x1000)
+  const C3 = 0.05;
+  return C3 * Es * 1000 * Math.pow(relDensity, arch.bucklingExp);
+}
+
+/**
+ * Compute energy absorption per unit mass.
+ * W/m = (sigma*^2 / (2 * E*)) / rho*
+ * @param {number} sigmaStar - effective strength (MPa)
+ * @param {number} EStar - effective modulus (GPa)
+ * @param {number} rhoStar - effective density (kg/m^3)
+ * @returns {number} energy absorption per unit mass (kJ/kg)
+ */
+export function energyAbsorptionPerMass(sigmaStar, EStar, rhoStar) {
+  if (EStar <= 0 || rhoStar <= 0) return 0;
+  // sigma*^2 / (2*E*) gives energy per volume (MJ/m^3 when sigma in MPa, E in GPa)
+  // sigma in MPa = 1e6 Pa, E in GPa = 1e9 Pa
+  // sigma^2/(2E) = (1e6)^2/(2*1e9) = 1e12/2e9 = 500 J/m^3 per (MPa^2/GPa)
+  const energyPerVolume_J_m3 = (sigmaStar * sigmaStar) / (2 * EStar * 1000); // MJ/m^3
+  const energyPerMass_J_kg = (energyPerVolume_J_m3 * 1e6) / rhoStar; // J/kg
+  return energyPerMass_J_kg / 1000; // kJ/kg
+}
+
+/**
+ * Full lattice analysis for a given solid material and architecture.
+ * @param {object} solidMat - parent solid material { rho, E, sigma_y }
+ * @param {number} relDensity - relative density in [0.05, 0.80]
+ * @param {string} archId - architecture id
+ * @param {string} orientation - 'XY' | 'Z'
+ * @returns {object} complete lattice analysis
+ */
+export function analyzeLattice(solidMat, relDensity, archId = 'bending', orientation = 'XY') {
+  validateRelDensity(relDensity);
+  const arch = ARCHITECTURES[archId];
+  if (!arch) throw new Error(`Unknown architecture: ${archId}`);
+
+  const rhoStar = solidMat.rho * relDensity;
+  const EStar = effectiveModulus(solidMat.E, relDensity, archId, orientation);
+  const sigmaStar = effectiveStrength(solidMat.sigma_y, relDensity, archId, orientation);
+  const sigmaElStar = elasticBucklingStress(solidMat.E, relDensity, archId);
+  const energyAbs = energyAbsorptionPerMass(sigmaStar, EStar, rhoStar);
+
+  // Specific properties (divided by effective density)
+  const specificModulus = EStar / rhoStar;           // GPa/(kg/m^3)
+  const specificStrength = sigmaStar / rhoStar;      // MPa/(kg/m^3)
+
+  return {
+    architecture: archId,
+    architectureName: arch.name,
+    orientation,
+    relDensity,
+    rhoStar,
+    EStar,
+    sigmaStar,
+    sigmaElStar,
+    energyAbsorption: energyAbs,
+    specificModulus,
+    specificStrength,
+    solidMaterial: solidMat.id,
+    solidMaterialName: solidMat.name,
+  };
+}
+
+/**
+ * Generate scaling curve data for plotting.
+ * @param {object} solidMat - parent solid material
+ * @param {string} archId - architecture id
+ * @param {string} orientation - 'XY' | 'Z'
+ * @param {number} steps - number of points
+ * @returns {Array} array of analysis results across density range
+ */
+export function scalingCurve(solidMat, archId = 'bending', orientation = 'XY', steps = 40) {
+  const results = [];
+  const minRD = 0.05;
+  const maxRD = 0.80;
+  for (let i = 0; i <= steps; i++) {
+    const rd = minRD + (maxRD - minRD) * (i / steps);
+    results.push(analyzeLattice(solidMat, rd, archId, orientation));
+  }
+  return results;
+}
+
+/**
+ * Compare architectures at a given relative density.
+ * @param {object} solidMat - parent solid material
+ * @param {number} relDensity - relative density
+ * @param {string} orientation - 'XY' | 'Z'
+ * @returns {Array} comparison of all architectures
+ */
+export function compareArchitectures(solidMat, relDensity, orientation = 'XY') {
+  return Object.keys(ARCHITECTURES).map(archId =>
+    analyzeLattice(solidMat, relDensity, archId, orientation)
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Validation
+// ---------------------------------------------------------------------------
+
+function validateRelDensity(rd) {
+  if (typeof rd !== 'number' || isNaN(rd)) {
+    throw new Error('Relative density must be a number');
+  }
+  if (rd < 0.05 || rd > 0.80) {
+    throw new Error(`Relative density ${rd} out of range [0.05, 0.80]`);
+  }
+}
