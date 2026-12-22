@@ -20,6 +20,8 @@ import {
 } from '../src/engine/stress.js';
 import {
   PRESETS, getPreset, analyzePreset,
+} from '../src/engine/presets.js';
+import {
   exportMaterialsCSV, exportMaterialsJSON, exportRankingCSV,
   exportLatticeCSV, exportCompositeCSV, generateSpecSheet, exportPresetJSON,
   downloadFile,
