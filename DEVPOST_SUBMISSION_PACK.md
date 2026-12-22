@@ -30,7 +30,7 @@ The result: engineers either skip rigorous analysis at the concept stage (leadin
 LatticeLab unifies all four analysis domains in a single HTML page that runs entirely offline:
 
 ### 1. Ashby Chart Explorer
-- 27 curated engineering materials with 11 properties each (density, modulus, yield strength, fracture toughness, thermal conductivity, max service temperature, embodied CO2, cost)
+- 25 curated engineering materials with 11 properties each (density, modulus, yield strength, fracture toughness, thermal conductivity, max service temperature, embodied CO2, cost)
 - 6 exact Ashby performance indices with iso-index slope lines on a log-log bubble chart
 - Pareto frontier extraction for multi-objective trade-off analysis
 - One-click printable material spec sheets
@@ -77,9 +77,9 @@ LatticeLab unifies all four analysis domains in a single HTML page that runs ent
 ```
 index.html          Application shell with 4 tab panels
 styles.css          Light/dark theme with CSS custom properties
-js/app.js           UI controller (~1000 lines, SVG chart rendering)
+js/app.js           UI controller (890 lines, SVG chart rendering)
 src/engine/
-  ashby.js          Materials DB (27 materials), 6 performance indices, Pareto
+  ashby.js          Materials DB (25 materials), 6 performance indices, Pareto
   lattice.js        Gibson-Ashby scaling for 3 architecture classes
   composite.js      Halpin-Tsai E1/E2, Voigt/Reuss bounds, Tsai-Pagano
   stress.js         Cantilever/3-point bend, Von Mises, fracture screening
@@ -130,11 +130,11 @@ npm test
 | Test File | Tests | Key Coverage |
 |-----------|-------|-------------|
 | ashby.test.js | 40 | DB integrity, all 6 indices, ranking, Pareto optimality, iso-lines |
-| lattice.test.js | 38 | Scaling exponents, monotonicity, stretching > bending, anisotropy |
-| composite.test.js | 42 | Voigt/Reuss bounds at 101 V_f points, endpoint limits, exact values |
-| stress.test.js | 52 | Exact stress/deflection values, Von Mises, scaling laws, edge cases |
+| lattice.test.js | 42 | Scaling exponents, monotonicity, stretching > bending, anisotropy |
+| composite.test.js | 41 | Voigt/Reuss bounds at 101 V_f points, endpoint limits, exact values |
+| stress.test.js | 51 | Exact stress/deflection values, Von Mises, scaling laws, edge cases |
 | presets.test.js | 38 | All 4 presets, export formats, spec sheets, determinism |
-| project.test.js | 22 | No external URLs, no randomness, no absolute paths, hygiene |
+| project.test.js | 20 | No external URLs, no randomness, no absolute paths, hygiene |
 
 ### Project Checks
 
@@ -185,7 +185,7 @@ LatticeLab directly addresses the Future Materials theme through:
 This project was developed with AI assistance. The codebase, including the materials database, engineering equation implementations, user interface, test suite, and documentation, was generated and refined through collaborative interaction with an AI coding assistant (Mistral Vibe, built on Mistral AI models). All code was reviewed, tested, and validated by the human developer before submission.
 
 Specific AI contributions:
-- Curated 27-material property database from published literature values
+- Curated 25-material property database from published literature values
 - Implemented Ashby, Gibson-Ashby, Halpin-Tsai, Tsai-Pagano, and Euler-Bernoulli beam equations
 - Built SVG-based interactive visualizations with zero external dependencies
 - Authored 232 deterministic unit tests with exact value verification

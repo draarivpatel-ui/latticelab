@@ -17,7 +17,7 @@ Existing tools are either cloud-dependent (breaking offline workflows), use blac
 ## Features
 
 ### Ashby Chart Explorer
-- 27 engineering and advanced materials across 5 families (polymers, metals, composites, ceramics, metamaterials)
+- 25 engineering and advanced materials across 5 families (polymers, metals, composites, ceramics, metamaterials)
 - Interactive log-log bubble chart with family filtering
 - 6 exact Ashby performance indices with iso-index slope lines:
   - Stiff tie: E/rho
@@ -202,11 +202,11 @@ The test suite contains **232 deterministic unit tests** across 6 test files:
 | Test File | Tests | Coverage |
 |-----------|-------|----------|
 | ashby.test.js | 40 | Materials DB integrity, all 6 performance indices, ranking order, Pareto optimality, iso-line geometry |
-| lattice.test.js | 38 | Architecture definitions, modulus/strength scaling, monotonicity, stretching > bending at low density, anisotropy ratios, buckling scaling, energy absorption, determinism |
-| composite.test.js | 42 | Endpoint limits (V_f=0, V_f=1), Voigt/Reuss bound compliance across full V_f range, monotonicity, aspect ratio effects, exact values, Tsai-Pagano, E1 >= E2 |
-| stress.test.js | 52 | Exact cantilever and 3-point bend values, Von Mises formula verification, stress profile shape, fracture screening, scaling laws (F, L, E, h dependence), validation errors, zero-load edge cases |
+| lattice.test.js | 42 | Architecture definitions, modulus/strength scaling, monotonicity, stretching > bending at low density, anisotropy ratios, buckling scaling, energy absorption, determinism |
+| composite.test.js | 41 | Endpoint limits (V_f=0, V_f=1), Voigt/Reuss bound compliance across full V_f range, monotonicity, aspect ratio effects, exact values, Tsai-Pagano, E1 >= E2 |
+| stress.test.js | 51 | Exact cantilever and 3-point bend values, Von Mises formula verification, stress profile shape, fracture screening, scaling laws (F, L, E, h dependence), validation errors, zero-load edge cases |
 | presets.test.js | 38 | All 4 presets, preset analysis integration, CSV/JSON export format, spec sheet generation, determinism, no external URLs in exports |
-| project.test.js | 22 | No randomness in source, no external URLs, no absolute paths, .nojekyll 0 bytes, no em/en dashes, AI disclosure, syntax validity, project structure |
+| project.test.js | 20 | No randomness in source, no external URLs, no absolute paths, .nojekyll 0 bytes, no em/en dashes, AI disclosure, syntax validity, project structure |
 
 ### Test Categories
 
@@ -219,7 +219,7 @@ The test suite contains **232 deterministic unit tests** across 6 test files:
 
 This project was developed with AI assistance. The materials database, engineering equations, user interface, test suite, and documentation were generated and refined through collaborative interaction with an AI coding assistant (Mistral Vibe, built on Mistral AI models). All code was reviewed, tested, and validated by the human developer. The AI assistant contributed to:
 
-- Curating the 27-material property database from published literature values
+- Curating the 25-material property database from published literature values
 - Implementing the Ashby, Gibson-Ashby, Halpin-Tsai, and beam mechanics equations
 - Building the SVG-based interactive visualizations
 - Writing the 232-test deterministic test suite
