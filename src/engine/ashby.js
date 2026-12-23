@@ -40,10 +40,10 @@ export const MATERIALS = [
   { id: 'boro',      name: 'Borosilicate',     family: 'ceramic',   rho: 2230,  E: 64,    sigma_y: 70,   K_IC: 0.8,  k: 1.2,  T_max: 500,  co2: 2,    cost: 3 },
   { id: 'zro2',      name: 'Zirconia (ZrO2)',  family: 'ceramic',   rho: 6100,  E: 210,   sigma_y: 800,  K_IC: 8,    k: 2.5,  T_max: 1200, co2: 15,   cost: 25 },
 
-  // --- Metamaterials / Cellular (bulk solid parent properties) ---
+  // --- Metamaterials / Advanced ---
   { id: 'carbon_aero', name: 'Carbon Aerogel', family: 'metamaterial', rho: 200, E: 0.01, sigma_y: 0.5, K_IC: 0.01, k: 0.02, T_max: 400, co2: 50, cost: 200 },
-  { id: 'ti_lattice',  name: 'Ti Lattice (solid)', family: 'metamaterial', rho: 4430, E: 114, sigma_y: 880, K_IC: 75, k: 6.7, T_max: 400, co2: 35, cost: 30 },
-  { id: 'gyroid_pla',  name: 'Gyroid PLA (solid)', family: 'metamaterial', rho: 1240, E: 3.5, sigma_y: 50, K_IC: 1.0, k: 0.13, T_max: 60, co2: 2.5, cost: 20 },
+  { id: 'nitinol',     name: 'Nitinol (NiTi)',  family: 'metamaterial', rho: 6450, E: 75,  sigma_y: 500,  K_IC: 50,  k: 18,  T_max: 400,  co2: 40,  cost: 80 },
+  { id: 'si3n4',       name: 'Silicon Nitride', family: 'metamaterial', rho: 3200, E: 310, sigma_y: 600,  K_IC: 6,   k: 30,  T_max: 1200, co2: 10,  cost: 20 },
   { id: 'graphene',    name: 'Graphene (monolayer eq)', family: 'metamaterial', rho: 2200, E: 1000, sigma_y: 130000, K_IC: 15, k: 3000, T_max: 600, co2: 100, cost: 500 },
 ];
 
@@ -143,14 +143,21 @@ export function getMaterial(id) {
 /**
  * Compute iso-index slope line points for Ashby chart.
  * For log-log plot: log10(y) = slope * log10(x) + log10(indexValue)
+ *
+ * The indexValue is in Pa-based SI units (as returned by performanceIndex).
+ * The returned y values are divided by yUnitScale so they match the chart
+ * axis units: pass 1e9 when the y-axis plots E in GPa, 1e6 when it plots
+ * sigma_y in MPa, or 1 to get raw Pa values.
+ *
  * @param {string} index - performance index id
- * @param {number} indexValue - target index value
- * @param {number} xMin - minimum x value
- * @param {number} xMax - maximum x value
+ * @param {number} indexValue - target index value (Pa-based, from performanceIndex)
+ * @param {number} xMin - minimum x value (chart units, e.g. kg/m^3)
+ * @param {number} xMax - maximum x value (chart units)
  * @param {number} steps - number of points
- * @returns {Array} array of {x, y} points
+ * @param {number} yUnitScale - divisor to convert y from Pa to chart units (1e9 for GPa, 1e6 for MPa, 1 for Pa)
+ * @returns {Array} array of {x, y} points with y in chart units
  */
-export function isoLine(index, indexValue, xMin, xMax, steps = 50) {
+export function isoLine(index, indexValue, xMin, xMax, steps = 50, yUnitScale = 1) {
   const def = PERFORMANCE_INDICES.find(d => d.id === index);
   if (!def) throw new Error(`Unknown index: ${index}`);
 
@@ -161,9 +168,22 @@ export function isoLine(index, indexValue, xMin, xMax, steps = 50) {
   for (let i = 0; i <= steps; i++) {
     const logX = logMin + (logMax - logMin) * (i / steps);
     const x = Math.pow(10, logX);
-    // index = y^slope / x  =>  y = (index * x)^(1/slope)
-    const y = Math.pow(indexValue * x, 1 / def.slope);
+    // index = y_Pa^slope / x  =>  y_Pa = (index * x)^(1/slope)
+    // y_chart = y_Pa / yUnitScale
+    const yPa = Math.pow(indexValue * x, 1 / def.slope);
+    const y = yPa / yUnitScale;
     points.push({ x, y });
   }
   return points;
+}
+
+/**
+ * Rank materials by embodied CO2 (ascending, lowest first) for eco-conscious selection.
+ * @returns {Array} sorted array of { material, co2, rank }
+ */
+export function ecoRank() {
+  return MATERIALS
+    .map(m => ({ material: m, co2: m.co2 }))
+    .sort((a, b) => a.co2 - b.co2)
+    .map((entry, i) => ({ ...entry, rank: i + 1 }));
 }

@@ -2,6 +2,8 @@
 
 Offline-first Ashby Materials Selection & 3D-Printed Cellular Lattice Mechanics Workbench.
 
+Live demo: https://aariv.xyz/latticelab/
+
 Built for the Future Materials Hackathon (https://future-materials.devpost.com/, closes Dec 26, 2026).
 
 ## Problem
@@ -19,16 +21,19 @@ Existing tools are either cloud-dependent (breaking offline workflows), use blac
 ### Ashby Chart Explorer
 - 25 engineering and advanced materials across 5 families (polymers, metals, composites, ceramics, metamaterials)
 - Interactive log-log bubble chart with family filtering
-- 6 exact Ashby performance indices with iso-index slope lines:
+- 6 selectable axes: density, modulus, yield strength, fracture toughness, embodied CO2, cost
+- 6 exact Ashby performance indices with iso-index slope lines (unit-correct in GPa/MPa):
   - Stiff tie: E/rho
   - Stiff beam: E^(1/2)/rho
   - Stiff plate: E^(1/3)/rho
   - Strong tie: sigma_y/rho
   - Strong beam: sigma_y^(2/3)/rho
   - Strong plate: sigma_y^(1/2)/rho
-- Pareto frontier extraction for multi-objective optimization
+- Pareto frontier overlay with toggle for multi-objective optimization
+- Low-Carbon Eco Ranking view (materials sorted by embodied CO2)
 - Live ranking panel
 - Click any bubble to download a printable material spec sheet
+- CO2 and cost shown in material tooltips
 
 ### Cellular Lattice Designer
 - Gibson-Ashby scaling for three architecture classes:
@@ -37,13 +42,15 @@ Existing tools are either cloud-dependent (breaking offline workflows), use blac
   - TPMS gyroid: n=1.6, m=1.35
 - Relative density range: 0.05 to 0.80
 - Print-layer anisotropy knockdown (XY vs Z build orientation)
-- Computes effective modulus E*, yield strength sigma*, elastic buckling stress, energy absorption per unit mass, and specific properties
-- Live scaling curves for all three architectures
+- Computes effective modulus E*, yield strength sigma*, elastic buckling stress, scaled fracture toughness K_IC*, density-dependent crush energy absorption (Gibson-Ashby densification model), and specific properties
+- Live scaling curves for all three architectures with y-axis tick labels
+- Embodied CO2 per kg displayed in results
+- "Send Lattice to Stress Tab" button transfers current lattice configuration to stress analysis
 
 ### Composite Halpin-Tsai Lab
 - Halpin-Tsai longitudinal modulus E_1 with aspect ratio dependence
 - Halpin-Tsai transverse modulus E_2
-- Tsai-Pagano quasi-isotropic laminate estimate
+- Tsai-Pagano quasi-isotropic laminate estimate (3/8 E1 + 5/8 E2 weighting)
 - Voigt (upper) and Reuss (lower) bounds with automatic verification
 - Reinforcement efficiency metric
 - Interactive V_f slider with live curve plotting
@@ -51,16 +58,21 @@ Existing tools are either cloud-dependent (breaking offline workflows), use blac
 ### Stress & Fracture Check
 - Cantilever and 3-point bend load cases
 - Maximum bending stress, transverse shear stress, Von Mises equivalent stress
-- Tip/midspan deflection calculation
-- Part mass estimation
-- Safety factor against yield (SF = sigma_y / sigma_vm)
-- Fracture screening via stress intensity factor K_I = sigma * sqrt(pi * a)
+- Tip/midspan deflection calculation with configurable limit (default L/100)
+- Part mass estimation and total embodied CO2 (mass_kg * co2_per_kg)
+- Unified PASS/FAIL verdict accounting for ALL failure modes:
+  - Yield (SF = sigma_y / sigma_vm)
+  - Buckling (applied stress vs elastic buckling stress)
+  - Fracture (K_I vs scaled lattice K_IC*)
+  - Deflection (delta vs L/100 limit)
 - Cross-section stress heatmap visualization
-- 4 realistic presets: Drone Carbon-Lattice Arm, 3D-Printed PEEK Medical Bracket, Lightweight Aerospace Gyroid Core, Crash-Absorbing Cellular Bumper
+- 4 realistic presets with physically sensible deflections: 3 passing (drone arm, PEEK bracket, aerospace core) and 1 intentionally overloaded (crash bumper)
 
 ### Export
 - CSV export for materials database, rankings, lattice curves, composite curves
 - JSON export for materials and preset analyses
+- Ranking CSV export button
+- Preset JSON export button
 - Printable HTML material spec sheets
 
 ## Architecture
@@ -87,8 +99,10 @@ latticelab-futurematerials/
 │   ├── composite.test.js   # Halpin-Tsai, bounds compliance, endpoints
 │   ├── stress.test.js      # Exact stress/deflection values, Von Mises
 │   ├── presets.test.js     # Preset analysis, export formats
-│   └── project.test.js     # Hygiene: no external URLs, no randomness, etc.
+│   ├── project.test.js     # Hygiene: no external URLs, no randomness, etc.
+│   └── regression.test.js  # Regression tests for audit fixes
 ├── package.json
+├── LICENSE                 # MIT License
 ├── .nojekyll               # 0-byte file for GitHub Pages
 ├── README.md
 └── DEVPOST_SUBMISSION_PACK.md
@@ -166,18 +180,19 @@ Cantilever: `M = F*L`, `delta = F*L^3/(3*E*I)`
 
 ### Running the Application
 
-No build step required. Open `index.html` in any modern browser, or serve the directory:
+No build step required. Because the app uses native ES modules, it must be served over HTTP (opening via `file://` will not work due to browser CORS restrictions on module scripts). Serve the directory with any static server:
 
 ```bash
-# Option 1: Direct file open
-open index.html
-
-# Option 2: Local static server (Python)
+# Option 1: Python static server
 python3 -m http.server 8000
 
-# Option 3: Local static server (Node)
+# Option 2: Node static server
 npx serve .
+
+# Then open http://localhost:8000 (or the URL shown by your server)
 ```
+
+Live hosted version: https://aariv.xyz/latticelab/
 
 ### Running Tests
 
@@ -185,7 +200,7 @@ npx serve .
 npm test
 ```
 
-Expected output: **232 tests, 232 pass, 0 fail**
+Expected output: **270 tests, 270 pass, 0 fail**
 
 ### Running Project Checks
 
@@ -197,7 +212,7 @@ Verifies: syntax on all JS files, zero external URLs, zero randomness, .nojekyll
 
 ## Testing
 
-The test suite contains **232 deterministic unit tests** across 6 test files:
+The test suite contains **270 deterministic unit tests** across 7 test files:
 
 | Test File | Tests | Coverage |
 |-----------|-------|----------|
@@ -207,6 +222,7 @@ The test suite contains **232 deterministic unit tests** across 6 test files:
 | stress.test.js | 51 | Exact cantilever and 3-point bend values, Von Mises formula verification, stress profile shape, fracture screening, scaling laws (F, L, E, h dependence), validation errors, zero-load edge cases |
 | presets.test.js | 38 | All 4 presets, preset analysis integration, CSV/JSON export format, spec sheet generation, determinism, no external URLs in exports |
 | project.test.js | 20 | No randomness in source, no external URLs, no absolute paths, .nojekyll 0 bytes, no em/en dashes, AI disclosure, syntax validity, project structure |
+| regression.test.js | 38 | Regression tests for audit fixes: CO2/cost axes, ecoRank, unified verdict, iso-line units, Tsai-Pagano 3/8+5/8, density-dependent energy absorption, scaled fracture toughness, no duplicate materials, preset deflection sanity |
 
 ### Test Categories
 
@@ -217,23 +233,34 @@ The test suite contains **232 deterministic unit tests** across 6 test files:
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance. The materials database, engineering equations, user interface, test suite, and documentation were generated and refined through collaborative interaction with an AI coding assistant (Mistral Vibe, built on Mistral AI models). All code was reviewed, tested, and validated by the human developer. The AI assistant contributed to:
+This project was developed with AI assistance. AI coding tools (Mistral Vibe, built on Mistral AI models) assisted with implementing the materials database, engineering equations, user interface, test suite, and documentation through collaborative interaction with the human developer. Automated unit tests (270 tests via `node --test`) and project hygiene checks (`node scripts/check.js`) verified the calculations and code quality. The human developer directed the project scope, selected materials, and made final decisions on features and documentation.
+
+AI coding tools contributed to:
 
 - Curating the 25-material property database from published literature values
-- Implementing the Ashby, Gibson-Ashby, Halpin-Tsai, and beam mechanics equations
+- Implementing the Ashby, Gibson-Ashby, Halpin-Tsai, Tsai-Pagano, and beam mechanics equations
 - Building the SVG-based interactive visualizations
-- Writing the 232-test deterministic test suite
+- Writing the deterministic test suite
 - Authoring project documentation
 
 All engineering formulas are standard published models (Ashby, Gibson-Ashby, Halpin-Tsai, Tsai-Pagano, Euler-Bernoulli beam theory). Material property values are representative literature values intended for educational and hackathon demonstration purposes, not for safety-critical engineering design.
 
+## Material Data References
+
+Material property values are representative ranges compiled from:
+
+- M.F. Ashby, "Materials Selection in Mechanical Design" (5th ed.), Butterworth-Heinemann, 2016. Property charts and index derivations.
+- L.J. Gibson and M.F. Ashby, "Cellular Solids: Structure and Properties" (2nd ed.), Cambridge University Press, 1997. Scaling laws for cellular materials.
+- M.F. Ashby, "Materials and the Environment: Eco-informed Material Choice", Butterworth-Heinemann, 2012. Embodied CO2 and cost data.
+- Manufacturer datasheets for 3D-printing filaments (PLA, PETG, ABS, PEEK, PA12, PC, TPU) and aerospace alloys (Al 6061-T6, Ti-6Al-4V, 316L, Inconel 718).
+
 ## License
 
-MIT
+MIT. See the [LICENSE](LICENSE) file for details.
 
 ## Acknowledgments
 
 - M.F. Ashby for materials selection methodology and performance indices
 - L.J. Gibson and M.F. Ashby for cellular solid scaling laws
 - J.C. Halpin and J.L. Kardos for the Halpin-Tsai equations
-- S.W. Tsai and E. Pagano for invariant-based composite analysis
+- S.W. Tsai and N.J. Pagano for invariant-based composite analysis

@@ -223,6 +223,7 @@ const requiredFiles = [
   'src/engine/ashby.js', 'src/engine/lattice.js', 'src/engine/composite.js',
   'src/engine/stress.js', 'src/engine/presets.js', 'src/engine/export.js',
   'scripts/check.js', 'README.md', 'DEVPOST_SUBMISSION_PACK.md', '.nojekyll',
+  'LICENSE',
 ];
 for (const f of requiredFiles) {
   check(`${f} exists`, () => {

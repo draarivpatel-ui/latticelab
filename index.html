@@ -40,6 +40,8 @@
               <option value="E">Young's Modulus (GPa)</option>
               <option value="sigma_y">Yield Strength (MPa)</option>
               <option value="K_IC">Fracture Toughness (MPa m^0.5)</option>
+              <option value="co2">Embodied CO2 (kg CO2/kg)</option>
+              <option value="cost">Cost (USD/kg)</option>
             </select>
           </div>
           <div class="control-group">
@@ -49,6 +51,8 @@
               <option value="rho">Density (kg/m^3)</option>
               <option value="sigma_y">Yield Strength (MPa)</option>
               <option value="K_IC">Fracture Toughness (MPa m^0.5)</option>
+              <option value="co2">Embodied CO2 (kg CO2/kg)</option>
+              <option value="cost">Cost (USD/kg)</option>
             </select>
           </div>
           <div class="control-group">
@@ -74,11 +78,19 @@
             </div>
           </div>
           <div class="control-group">
+            <label class="checkbox-label"><input type="checkbox" id="ashby-pareto-toggle"> Show Pareto Frontier</label>
+          </div>
+          <div class="control-group">
+            <label class="checkbox-label"><input type="checkbox" id="ashby-eco-toggle"> Low-Carbon Eco Ranking</label>
+          </div>
+          <div class="control-group">
             <button id="ashby-export-csv" class="btn">Export CSV</button>
             <button id="ashby-export-json" class="btn">Export JSON</button>
+            <button id="ashby-export-ranking-csv" class="btn">Ranking CSV</button>
+            <button id="ashby-export-preset-json" class="btn">Preset JSON</button>
           </div>
           <div id="ashby-ranking" class="ranking-panel">
-            <h3>Ranking</h3>
+            <h3 id="ashby-ranking-title">Ranking</h3>
             <div id="ashby-ranking-list"></div>
           </div>
         </div>
@@ -119,6 +131,7 @@
           </div>
           <div class="control-group">
             <button id="lattice-export-csv" class="btn">Export Curve CSV</button>
+            <button id="lattice-send-to-stress" class="btn btn-primary">Send Lattice to Stress Tab</button>
           </div>
           <div id="lattice-results" class="results-panel"></div>
         </div>

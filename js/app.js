@@ -6,7 +6,7 @@
 
 import {
   MATERIALS, PERFORMANCE_INDICES, performanceIndex, rankByIndex,
-  paretoFrontier, byFamily, getMaterial, isoLine,
+  paretoFrontier, byFamily, getMaterial, isoLine, ecoRank,
 } from '../src/engine/ashby.js';
 import {
   ARCHITECTURES, ANISOTROPY, analyzeLattice, scalingCurve, compareArchitectures,
@@ -109,6 +109,8 @@ const ashbyState = {
   yAxis: 'E',
   index: '',
   families: new Set(['polymer', 'metal', 'composite', 'ceramic', 'metamaterial']),
+  showPareto: false,
+  ecoMode: false,
 };
 
 function initAshbyTab() {
@@ -116,6 +118,8 @@ function initAshbyTab() {
   const ySel = document.getElementById('ashby-y-axis');
   const idxSel = document.getElementById('ashby-index');
   const famContainer = document.getElementById('ashby-family-filters');
+  const paretoToggle = document.getElementById('ashby-pareto-toggle');
+  const ecoToggle = document.getElementById('ashby-eco-toggle');
 
   xSel.addEventListener('change', () => { ashbyState.xAxis = xSel.value; renderAshbyChart(); });
   ySel.addEventListener('change', () => { ashbyState.yAxis = ySel.value; renderAshbyChart(); });
@@ -129,11 +133,30 @@ function initAshbyTab() {
     }
   });
 
+  paretoToggle.addEventListener('change', () => {
+    ashbyState.showPareto = paretoToggle.checked;
+    renderAshbyChart();
+  });
+
+  ecoToggle.addEventListener('change', () => {
+    ashbyState.ecoMode = ecoToggle.checked;
+    renderAshbyRanking();
+  });
+
   document.getElementById('ashby-export-csv').addEventListener('click', () => {
     downloadFile(exportMaterialsCSV(), 'latticelab-materials.csv', 'text/csv');
   });
   document.getElementById('ashby-export-json').addEventListener('click', () => {
     downloadFile(exportMaterialsJSON(), 'latticelab-materials.json', 'application/json');
+  });
+  document.getElementById('ashby-export-ranking-csv').addEventListener('click', () => {
+    const idx = ashbyState.index || 'E/rho';
+    downloadFile(exportRankingCSV(idx), `latticelab-ranking-${idx.replace(/[/^]/g, '_')}.csv`, 'text/csv');
+  });
+  document.getElementById('ashby-export-preset-json').addEventListener('click', () => {
+    const presetSel = document.getElementById('stress-preset');
+    const presetId = presetSel.value || PRESETS[0].id;
+    downloadFile(exportPresetJSON(presetId), `latticelab-preset-${presetId}.json`, 'application/json');
   });
 
   renderAshbyChart();
@@ -196,29 +219,76 @@ function renderAshbyChart() {
   yLabel.textContent = axisLabel(ashbyState.yAxis);
   svg.appendChild(yLabel);
 
-  // Iso-index lines
+  // Iso-index lines (with correct unit conversion from Pa to chart units)
   if (ashbyState.index) {
     const def = PERFORMANCE_INDICES.find(d => d.id === ashbyState.index);
     if (def && ((def.axis === 'E' && ashbyState.yAxis === 'E' && ashbyState.xAxis === 'rho') ||
                 (def.axis === 'sigma_y' && ashbyState.yAxis === 'sigma_y' && ashbyState.xAxis === 'rho'))) {
-      // Draw a few iso lines at different index values
+      // yUnitScale converts iso-line y from Pa to chart axis units
+      const yUnitScale = def.axis === 'E' ? 1e9 : 1e6; // GPa or MPa
       const allVals = MATERIALS.map(m => performanceIndex(m, ashbyState.index)).filter(v => v > 0 && isFinite(v));
       if (allVals.length > 0) {
         const sorted = [...allVals].sort((a, b) => a - b);
         const targets = [sorted[Math.floor(sorted.length * 0.25)], sorted[Math.floor(sorted.length * 0.5)], sorted[Math.floor(sorted.length * 0.75)]];
         for (const tv of targets) {
           if (!isFinite(tv) || tv <= 0) continue;
-          const pts = isoLine(ashbyState.index, tv, xMin, xMax, 50);
-          const pathData = pts.map((p, i) => {
+          const pts = isoLine(ashbyState.index, tv, xMin, xMax, 50, yUnitScale);
+          // Build path segments, breaking when line exits chart bounds
+          let pathData = '';
+          let penDown = false;
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
             const px = scaleX(p.x);
             const py = scaleY(p.y);
-            if (py < margin.top || py > margin.top + plotH) return null;
-            return `${i === 0 ? 'M' : 'L'}${px.toFixed(1)},${py.toFixed(1)}`;
-          }).filter(Boolean).join(' ');
+            const inBounds = py >= margin.top && py <= margin.top + plotH && px >= margin.left && px <= margin.left + plotW;
+            if (inBounds) {
+              pathData += `${penDown ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)} `;
+              penDown = true;
+            } else {
+              penDown = false;
+            }
+          }
           if (pathData) {
-            svg.appendChild(svgEl('path', { d: pathData, class: 'chart-iso-line' }));
+            svg.appendChild(svgEl('path', { d: pathData.trim(), class: 'chart-iso-line' }));
           }
         }
+      }
+    }
+  }
+
+  // Pareto frontier overlay
+  if (ashbyState.showPareto) {
+    const minimizeX = ashbyState.xAxis === 'rho' || ashbyState.xAxis === 'co2' || ashbyState.xAxis === 'cost';
+    const minimizeY = ashbyState.yAxis === 'rho' || ashbyState.yAxis === 'co2' || ashbyState.yAxis === 'cost';
+    const front = paretoFrontier(ashbyState.xAxis, ashbyState.yAxis, minimizeX, minimizeY);
+    const frontFiltered = front.filter(f => ashbyState.families.has(f.material.family));
+    if (frontFiltered.length > 1) {
+      // Sort by x for clean line drawing
+      const sorted = [...frontFiltered].sort((a, b) => a.x - b.x);
+      const pathData = sorted.map((p, i) => {
+        const px = scaleX(p.x);
+        const py = scaleY(p.y);
+        return `${i === 0 ? 'M' : 'L'}${px.toFixed(1)},${py.toFixed(1)}`;
+      }).join(' ');
+      svg.appendChild(svgEl('path', {
+        d: pathData,
+        fill: 'none',
+        stroke: 'var(--accent, #e94560)',
+        'stroke-width': 2,
+        'stroke-dasharray': '8,4',
+        opacity: 0.8,
+      }));
+      // Mark Pareto-optimal points with rings
+      for (const p of frontFiltered) {
+        const px = scaleX(p.x);
+        const py = scaleY(p.y);
+        svg.appendChild(svgEl('circle', {
+          cx: px, cy: py, r: 10,
+          fill: 'none',
+          stroke: 'var(--accent, #e94560)',
+          'stroke-width': 2,
+          opacity: 0.6,
+        }));
       }
     }
   }
@@ -276,6 +346,8 @@ function axisLabel(axis) {
     E: "Young's Modulus (GPa)",
     sigma_y: 'Yield Strength (MPa)',
     K_IC: 'Fracture Toughness (MPa m^0.5)',
+    co2: 'Embodied CO2 (kg CO2/kg)',
+    cost: 'Cost (USD/kg)',
   };
   return labels[axis] || axis;
 }
@@ -290,6 +362,7 @@ function showTooltip(e, m, tooltip) {
     <div class="tooltip-row"><span>Modulus</span><span>${m.E} GPa</span></div>
     <div class="tooltip-row"><span>Yield</span><span>${m.sigma_y} MPa</span></div>
     <div class="tooltip-row"><span>K_IC</span><span>${m.K_IC} MPa m^0.5</span></div>
+    <div class="tooltip-row"><span>Embodied CO2</span><span>${m.co2} kg CO2/kg</span></div>
     <div class="tooltip-row"><span>Cost</span><span>$${m.cost}/kg</span></div>
   `;
   tooltip.style.left = `${rect.left - panelRect.left + 15}px`;
@@ -299,7 +372,27 @@ function showTooltip(e, m, tooltip) {
 
 function renderAshbyRanking() {
   const container = document.getElementById('ashby-ranking-list');
+  const title = document.getElementById('ashby-ranking-title');
   container.innerHTML = '';
+
+  if (ashbyState.ecoMode) {
+    title.textContent = 'Low-Carbon Eco Ranking';
+    const ranked = ecoRank();
+    const top10 = ranked.slice(0, 10);
+    for (const r of top10) {
+      const div = document.createElement('div');
+      div.className = 'ranking-item';
+      div.innerHTML = `
+        <span class="ranking-rank">${r.rank}</span>
+        <span class="ranking-name">${r.material.name}</span>
+        <span class="ranking-value">${r.co2} kg CO2/kg</span>
+      `;
+      container.appendChild(div);
+    }
+    return;
+  }
+
+  title.textContent = 'Ranking';
   if (!ashbyState.index) {
     container.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;">Select a performance index to see rankings.</p>';
     return;
@@ -355,7 +448,44 @@ function initLatticeTab() {
     downloadFile(csv, `lattice-${latticeState.archId}-${latticeState.materialId}.csv`, 'text/csv');
   });
 
+  document.getElementById('lattice-send-to-stress').addEventListener('click', () => {
+    sendLatticeToStress();
+  });
+
   renderLattice();
+}
+
+/**
+ * Transfer the current lattice configuration to the Stress tab and solve.
+ * Computes effective lattice properties and populates the stress inputs.
+ */
+function sendLatticeToStress() {
+  const mat = getMaterial(latticeState.materialId);
+  if (!mat) return;
+
+  const lattice = analyzeLattice(mat, latticeState.relDensity, latticeState.archId, latticeState.orientation);
+
+  // Populate stress state with lattice effective properties
+  stressState.E = lattice.EStar;
+  stressState.sigmaY = lattice.sigmaStar;
+  stressState.rho = lattice.rhoStar;
+  stressState.K_IC = lattice.KICStar != null ? lattice.KICStar : mat.K_IC;
+  stressState.bucklingStress = lattice.sigmaElStar;
+
+  // Update UI inputs
+  document.getElementById('stress-E').value = lattice.EStar.toFixed(6);
+  document.getElementById('stress-sy').value = lattice.sigmaStar.toFixed(4);
+  document.getElementById('stress-rho').value = lattice.rhoStar.toFixed(1);
+  document.getElementById('stress-kic').value = stressState.K_IC.toFixed(4);
+
+  // Clear preset selection since this is a custom configuration
+  document.getElementById('stress-preset').value = '';
+
+  // Switch to stress tab
+  document.querySelector('[data-tab="stress"]').click();
+
+  // Solve immediately
+  renderStress();
 }
 
 function renderLattice() {
@@ -404,6 +534,16 @@ function renderLatticeChart(mat) {
   for (let i = 0; i <= 5; i++) {
     const y = margin.top + (i / 5) * plotH;
     svg.appendChild(svgEl('line', { x1: margin.left, y1: y, x2: margin.left + plotW, y2: y, class: 'chart-grid' }));
+    // Left y-axis tick labels (E* in GPa)
+    const eVal = (1 - i / 5) * eMax;
+    const labelL = svgEl('text', { x: margin.left - 10, y: y + 4, 'text-anchor': 'end', class: 'chart-label' });
+    labelL.textContent = eVal.toFixed(eVal >= 100 ? 0 : eVal >= 10 ? 1 : 2);
+    svg.appendChild(labelL);
+    // Right y-axis tick labels (sigma* in MPa)
+    const sVal = (1 - i / 5) * sMax;
+    const labelR = svgEl('text', { x: margin.left + plotW + 10, y: y + 4, 'text-anchor': 'start', class: 'chart-label' });
+    labelR.textContent = sVal.toFixed(sVal >= 100 ? 0 : sVal >= 10 ? 1 : 2);
+    svg.appendChild(labelR);
   }
 
   // Axes
@@ -462,6 +602,9 @@ function renderLatticeResults(mat) {
   const a = analyzeLattice(mat, latticeState.relDensity, latticeState.archId, latticeState.orientation);
   const arch = ARCHITECTURES[latticeState.archId];
 
+  // Embodied CO2 per kg of lattice material (same base material CO2 per kg of solid)
+  const co2PerKg = mat.co2;
+
   container.innerHTML = `
     <h3>Results: ${arch.name}</h3>
     <div class="result-row"><span class="result-label">Relative Density</span><span class="result-value">${a.relDensity.toFixed(3)}</span></div>
@@ -469,9 +612,11 @@ function renderLatticeResults(mat) {
     <div class="result-row"><span class="result-label">Effective Modulus E*</span><span class="result-value">${a.EStar.toFixed(4)} GPa</span></div>
     <div class="result-row"><span class="result-label">Effective Strength sigma*</span><span class="result-value">${a.sigmaStar.toFixed(3)} MPa</span></div>
     <div class="result-row"><span class="result-label">Buckling Stress sigma_el*</span><span class="result-value">${a.sigmaElStar.toFixed(3)} MPa</span></div>
-    <div class="result-row"><span class="result-label">Energy Absorption</span><span class="result-value">${a.energyAbsorption.toFixed(4)} kJ/kg</span></div>
+    <div class="result-row"><span class="result-label">Scaled Fracture Toughness K_IC*</span><span class="result-value">${a.KICStar != null ? a.KICStar.toFixed(3) + ' MPa m^0.5' : 'N/A'}</span></div>
+    <div class="result-row"><span class="result-label">Energy Absorption (crush)</span><span class="result-value">${a.energyAbsorption.toFixed(4)} kJ/kg</span></div>
     <div class="result-row"><span class="result-label">Specific Modulus E*/rho*</span><span class="result-value">${a.specificModulus.toExponential(3)}</span></div>
     <div class="result-row"><span class="result-label">Specific Strength sigma*/rho*</span><span class="result-value">${a.specificStrength.toExponential(3)}</span></div>
+    <div class="result-row"><span class="result-label">Embodied CO2 (material)</span><span class="result-value">${co2PerKg} kg CO2/kg</span></div>
     <div class="result-row"><span class="result-label">Scaling Exponents</span><span class="result-value">n=${arch.n}, m=${arch.m}</span></div>
     <div class="result-row"><span class="result-label">Orientation</span><span class="result-value">${ANISOTROPY[latticeState.orientation].label}</span></div>
   `;
@@ -573,16 +718,21 @@ function renderCompositeChart() {
   svg.appendChild(svgEl('circle', { cx, cy: scaleY(current.E1), r: 6, fill: '#fff', stroke: '#e94560', 'stroke-width': 3 }));
   svg.appendChild(svgEl('circle', { cx, cy: scaleY(current.E2), r: 6, fill: '#fff', stroke: '#58a6ff', 'stroke-width': 3 }));
 
-  // Legend
+  // Legend (wraps to second row to avoid overlap)
   let lx = margin.left + 10;
-  const ly = margin.top + 10;
+  let ly = margin.top + 10;
+  const legendItemWidth = 200;
+  const legendRowHeight = 20;
   for (const c of curves) {
+    if (lx + legendItemWidth > margin.left + plotW) {
+      lx = margin.left + 10;
+      ly += legendRowHeight;
+    }
     svg.appendChild(svgEl('line', { x1: lx, y1: ly, x2: lx + 20, y2: ly, stroke: c.color, 'stroke-width': 2, 'stroke-dasharray': c.dash }));
     const label = svgEl('text', { x: lx + 25, y: ly + 4, class: 'chart-label' });
     label.textContent = c.label;
     svg.appendChild(label);
-    lx += 200;
-    if (lx > margin.left + plotW - 100) { lx = margin.left + 10; }
+    lx += legendItemWidth;
   }
 }
 
@@ -611,6 +761,7 @@ const stressState = {
   L: 100, b: 20, h: 10, F: 100,
   E: 3.5, sigmaY: 50, rho: 1240,
   K_IC: 1.0, crackLength: 1.0,
+  bucklingStress: null,
 };
 
 function initStressTab() {
@@ -656,7 +807,8 @@ function loadPreset(presetId) {
   stressState.E = lattice.EStar;
   stressState.sigmaY = lattice.sigmaStar;
   stressState.rho = lattice.rhoStar;
-  stressState.K_IC = mat.K_IC;
+  stressState.K_IC = lattice.KICStar != null ? lattice.KICStar : mat.K_IC;
+  stressState.bucklingStress = lattice.sigmaElStar;
 
   // Update UI
   document.getElementById('stress-case').value = preset.loadCase;
@@ -664,10 +816,10 @@ function loadPreset(presetId) {
   document.getElementById('stress-b').value = preset.geometry.b;
   document.getElementById('stress-h').value = preset.geometry.h;
   document.getElementById('stress-F').value = preset.geometry.F;
-  document.getElementById('stress-E').value = lattice.EStar.toFixed(4);
-  document.getElementById('stress-sy').value = lattice.sigmaStar.toFixed(3);
+  document.getElementById('stress-E').value = lattice.EStar.toFixed(6);
+  document.getElementById('stress-sy').value = lattice.sigmaStar.toFixed(4);
   document.getElementById('stress-rho').value = lattice.rhoStar.toFixed(1);
-  document.getElementById('stress-kic').value = mat.K_IC;
+  document.getElementById('stress-kic').value = stressState.K_IC.toFixed(4);
 
   renderStress();
 }
@@ -681,6 +833,9 @@ function getStressParams() {
   return {
     L: stressState.L, b: stressState.b, h: stressState.h, F: stressState.F,
     E: stressState.E, sigmaY: stressState.sigmaY, rho: stressState.rho,
+    bucklingStress: stressState.bucklingStress,
+    K_IC: stressState.K_IC,
+    crackLength: stressState.crackLength,
   };
 }
 
@@ -817,24 +972,35 @@ function renderStressResults() {
     return;
   }
 
-  const fracture = fractureScreening(analysis, stressState.K_IC, stressState.crackLength);
   const deflection = stressState.loadCase === 'cantilever' ? analysis.deltaTip : analysis.deltaMid;
   const deflectionKey = stressState.loadCase === 'cantilever' ? 'Tip Deflection' : 'Midspan Deflection';
+
+  // Find current material for CO2 lookup (match by density + modulus if possible)
+  const matchedMat = MATERIALS.find(m =>
+    Math.abs(m.rho - stressState.rho) < 1 ||
+    (Math.abs(m.E - stressState.E) < 0.01 && Math.abs(m.sigma_y - stressState.sigmaY) < 0.01)
+  );
+  const co2PerKg = matchedMat ? matchedMat.co2 : null;
+  const embodiedCO2 = co2PerKg != null ? analysis.mass_kg * co2PerKg : null;
+
+  const failureModeText = analysis.failureModes.length > 0
+    ? analysis.failureModes.join(', ')
+    : 'none';
 
   container.innerHTML = `
     <h3>Stress Analysis: ${stressState.loadCase === 'cantilever' ? 'Cantilever' : '3-Point Bend'}</h3>
     <div class="result-row"><span class="result-label">Max Bending Stress</span><span class="result-value">${analysis.sigmaBend.toFixed(3)} MPa</span></div>
     <div class="result-row"><span class="result-label">Max Shear Stress</span><span class="result-value">${analysis.tauMax.toFixed(3)} MPa</span></div>
-    <div class="result-row"><span class="result-label">Von Mises (outer fiber)</span><span class="result-value">${analysis.sigmaVmOuter.toFixed(3)} MPa</span></div>
-    <div class="result-row"><span class="result-label">Von Mises (neutral axis)</span><span class="result-value">${analysis.sigmaVmNeutral.toFixed(3)} MPa</span></div>
     <div class="result-row"><span class="result-label">Von Mises (max)</span><span class="result-value">${analysis.sigmaVmMax.toFixed(3)} MPa</span></div>
-    <div class="result-row"><span class="result-label">${deflectionKey}</span><span class="result-value">${deflection.toFixed(4)} mm</span></div>
+    <div class="result-row"><span class="result-label">${deflectionKey}</span><span class="result-value">${deflection.toFixed(4)} mm (limit: ${analysis.deflectionLimit.toFixed(2)} mm)</span></div>
     <div class="result-row"><span class="result-label">Part Mass</span><span class="result-value">${analysis.mass_g.toFixed(2)} g</span></div>
-    <div class="result-row"><span class="result-label">Safety Factor (Yield)</span><span class="result-value ${analysis.safetyFactor >= 1 ? 'pass' : 'fail'}">${analysis.safetyFactor.toFixed(3)}</span></div>
-    <div class="result-row"><span class="result-label">Stress Intensity K_I</span><span class="result-value">${fracture.K_I.toFixed(4)} MPa m^0.5</span></div>
-    <div class="result-row"><span class="result-label">Safety Factor (Fracture)</span><span class="result-value ${fracture.fractureSF >= 1 ? 'pass' : 'fail'}">${fracture.fractureSF.toFixed(3)}</span></div>
-    <div class="result-row"><span class="result-label">Overall Screening</span><span class="result-value"><span class="pass-badge ${fracture.overallPass ? 'pass' : 'fail'}">${fracture.overallPass ? 'PASS' : 'FAIL'}</span></span></div>
-    <div class="result-row"><span class="result-label">Failure Mode</span><span class="result-value">${analysis.failureMode}</span></div>
+    ${embodiedCO2 != null ? `<div class="result-row"><span class="result-label">Embodied CO2 (part)</span><span class="result-value">${embodiedCO2.toFixed(4)} kg CO2</span></div>` : ''}
+    <div class="result-row"><span class="result-label">Safety Factor (Yield)</span><span class="result-value ${analysis.yieldPass ? 'pass' : 'fail'}">${analysis.safetyFactor.toFixed(3)} ${analysis.yieldPass ? 'PASS' : 'FAIL'}</span></div>
+    ${analysis.bucklingStress != null ? `<div class="result-row"><span class="result-label">Buckling Check</span><span class="result-value ${analysis.bucklingPass ? 'pass' : 'fail'}">${analysis.sigmaVmMax.toFixed(3)} vs ${analysis.bucklingStress.toFixed(3)} MPa ${analysis.bucklingPass ? 'PASS' : 'FAIL'}</span></div>` : ''}
+    ${analysis.fractureSF != null ? `<div class="result-row"><span class="result-label">Safety Factor (Fracture)</span><span class="result-value ${analysis.fracturePass ? 'pass' : 'fail'}">${analysis.fractureSF.toFixed(3)} ${analysis.fracturePass ? 'PASS' : 'FAIL'}</span></div>` : ''}
+    <div class="result-row"><span class="result-label">Deflection Check</span><span class="result-value ${analysis.deflectionPass ? 'pass' : 'fail'}">${analysis.deflectionPass ? 'PASS' : 'FAIL'}</span></div>
+    <div class="result-row"><span class="result-label">Overall Verdict</span><span class="result-value"><span class="pass-badge ${analysis.overallPass ? 'pass' : 'fail'}">${analysis.overallPass ? 'PASS' : 'FAIL'}</span></span></div>
+    <div class="result-row"><span class="result-label">Failure Modes</span><span class="result-value">${failureModeText}</span></div>
   `;
 }
 

@@ -5,58 +5,65 @@
  */
 
 import { getMaterial, MATERIALS, performanceIndex, rankByIndex } from './ashby.js';
-import { analyzeLattice, ARCHITECTURES } from './lattice.js';
+import { analyzeLattice, ARCHITECTURES, scaledFractureToughness } from './lattice.js';
 import { analyzeComposite } from './composite.js';
 import { analyzeCantilever, analyzeThreePointBend } from './stress.js';
 
 // ---------------------------------------------------------------------------
 // Presets
+// Each preset is tuned so that passing presets have physically sensible
+// deflections (well under L/100) and the intentionally-overloaded preset
+// (crash-bumper) clearly demonstrates failure.
 // ---------------------------------------------------------------------------
 
 export const PRESETS = [
   {
     id: 'drone-arm',
     name: 'Drone Carbon-Lattice Arm',
-    description: 'Lightweight cantilever arm for a racing drone using CFRP with octet-truss lattice core.',
+    description: 'Lightweight cantilever arm for a racing drone using CFRP with octet-truss lattice core. Designed to PASS all failure modes.',
     material: 'cfrp',
     architecture: 'stretching',
-    relDensity: 0.25,
+    relDensity: 0.30,
     orientation: 'XY',
     loadCase: 'cantilever',
-    geometry: { L: 120, b: 15, h: 8, F: 50 },
+    geometry: { L: 120, b: 20, h: 12, F: 30 },
+    expectedVerdict: 'pass',
   },
   {
     id: 'peek-bracket',
     name: '3D-Printed PEEK Medical Bracket',
-    description: 'Load-bearing medical bracket printed in PEEK with gyroid infill for stiffness and biocompatibility.',
+    description: 'Load-bearing medical bracket printed in PEEK with gyroid infill for stiffness and biocompatibility. Designed to PASS all failure modes.',
     material: 'peek',
     architecture: 'gyroid',
-    relDensity: 0.40,
+    relDensity: 0.50,
     orientation: 'XY',
     loadCase: 'three-point-bend',
-    geometry: { L: 80, b: 20, h: 10, F: 200 },
+    geometry: { L: 80, b: 25, h: 15, F: 150 },
+    expectedVerdict: 'pass',
   },
   {
     id: 'aerospace-gyroid',
     name: 'Lightweight Aerospace Gyroid Core',
-    description: 'Ti-6Al-4V gyroid sandwich core for aerospace panel, optimized for stiffness-to-weight.',
+    description: 'Ti-6Al-4V gyroid sandwich core for aerospace panel, optimized for stiffness-to-weight. Designed to PASS all failure modes.',
     material: 'ti64',
     architecture: 'gyroid',
-    relDensity: 0.15,
+    relDensity: 0.25,
     orientation: 'XY',
     loadCase: 'three-point-bend',
-    geometry: { L: 200, b: 50, h: 12, F: 500 },
+    geometry: { L: 200, b: 50, h: 20, F: 800 },
+    expectedVerdict: 'pass',
   },
   {
     id: 'crash-bumper',
-    name: 'Crash-Absorbing Cellular Bumper',
-    description: 'TPU bending-dominated foam bumper for impact energy absorption in robotic applications.',
+    name: 'Crash-Absorbing Cellular Bumper (Overloaded)',
+    description: 'TPU bending-dominated foam bumper intentionally overloaded to demonstrate FAIL verdict with multiple failure modes (yield, buckling, deflection).',
     material: 'tpu',
     architecture: 'bending',
-    relDensity: 0.10,
+    relDensity: 0.30,
     orientation: 'XY',
-    loadCase: 'cantilever',
-    geometry: { L: 100, b: 40, h: 30, F: 100 },
+    loadCase: 'three-point-bend',
+    geometry: { L: 100, b: 40, h: 30, F: 800 },
+    expectedVerdict: 'fail',
   },
 ];
 
@@ -88,17 +95,24 @@ export function analyzePreset(presetId) {
     E: lattice.EStar,
     sigmaY: lattice.sigmaStar,
     rho: lattice.rhoStar,
+    bucklingStress: lattice.sigmaElStar,
+    K_IC: lattice.KICStar,
+    crackLength: 1.0,
   };
 
   const stress = preset.loadCase === 'cantilever'
     ? analyzeCantilever(stressParams)
     : analyzeThreePointBend(stressParams);
 
+  // Embodied CO2 for the part
+  const embodiedCO2_kg = stress.mass_kg * mat.co2;
+
   return {
     preset,
     material: mat,
     lattice,
     stress,
+    embodiedCO2_kg,
   };
 }
 

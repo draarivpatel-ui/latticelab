@@ -3,6 +3,7 @@
 **Hackathon**: Future Materials (https://future-materials.devpost.com/)
 **Deadline**: December 26, 2026
 **Project**: LatticeLab - Offline-first Ashby Materials Selection & 3D-Printed Cellular Lattice Mechanics Workbench
+**Live Demo**: https://aariv.xyz/latticelab/
 
 ---
 
@@ -31,8 +32,11 @@ LatticeLab unifies all four analysis domains in a single HTML page that runs ent
 
 ### 1. Ashby Chart Explorer
 - 25 curated engineering materials with 11 properties each (density, modulus, yield strength, fracture toughness, thermal conductivity, max service temperature, embodied CO2, cost)
-- 6 exact Ashby performance indices with iso-index slope lines on a log-log bubble chart
-- Pareto frontier extraction for multi-objective trade-off analysis
+- 6 selectable chart axes including embodied CO2 and cost for sustainability-aware selection
+- 6 exact Ashby performance indices with unit-correct iso-index slope lines on a log-log bubble chart
+- Pareto frontier overlay with toggle for multi-objective trade-off analysis
+- Low-Carbon Eco Ranking view sorting materials by embodied CO2
+- CO2 and cost displayed in material tooltips
 - One-click printable material spec sheets
 
 ### 2. Cellular Lattice Designer
@@ -42,21 +46,23 @@ LatticeLab unifies all four analysis domains in a single HTML page that runs ent
   - TPMS Gyroid (n=1.6, m=1.35): Smooth minimal surfaces
 - Relative density sweep from 0.05 to 0.80
 - Build-orientation anisotropy knockdown (XY vs Z)
-- Outputs: effective modulus, strength, buckling stress, energy absorption per mass, specific properties
+- Outputs: effective modulus, strength, buckling stress, scaled fracture toughness K_IC*, density-dependent crush energy absorption (Gibson-Ashby densification model), specific properties, embodied CO2
+- "Send Lattice to Stress Tab" button for seamless workflow from lattice design to structural verification
 
 ### 3. Composite Halpin-Tsai Lab
 - Longitudinal modulus E_1 with fiber aspect ratio dependence
 - Transverse modulus E_2
-- Tsai-Pagano quasi-isotropic estimate
+- Tsai-Pagano quasi-isotropic estimate using standard 3/8 E1 + 5/8 E2 weighting
 - Automatic Voigt/Reuss bounds verification (E_Reuss <= E_HT <= E_Voigt)
 - Reinforcement efficiency metric
 
 ### 4. Stress & Fracture Check
 - Cantilever and 3-point bend load cases
 - Von Mises equivalent stress: sigma_vm = sqrt(sigma_x^2 + 3*tau_xy^2)
-- Safety factor against yield and fracture (via K_I stress intensity)
+- Unified PASS/FAIL verdict accounting for all four failure modes: yield, buckling, fracture (using scaled lattice K_IC*), and deflection (L/100 limit)
+- Total embodied CO2 computed as part mass times material CO2 intensity
 - Cross-section stress heatmap
-- 4 realistic presets covering drone arms, medical brackets, aerospace cores, and crash bumpers
+- 4 realistic presets with physically sensible deflections: 3 passing designs and 1 intentionally overloaded case demonstrating multi-mode failure
 
 ---
 
@@ -68,8 +74,8 @@ LatticeLab unifies all four analysis domains in a single HTML page that runs ent
 |-----------|---------------|
 | No external URLs | All CSS, JS, and fonts are local. SVG rendering via native browser APIs. |
 | No CDNs | No Chart.js, D3, Tailwind, or Google Fonts. Hand-rolled SVG charts. |
-| Offline-first | Single HTML file + ES modules. Works from file:// protocol. |
-| Deterministic | Zero `Math.random()`. All 232 tests produce identical results every run. |
+| Offline-first | Single HTML file + ES modules. Served over HTTP via any static server (ES modules require HTTP, not file://). |
+| Deterministic | Zero `Math.random()`. All 270 tests produce identical results every run. |
 | CPU-light | No browser automation. Tests run via Node built-in `node --test`. |
 
 ### File Structure
@@ -77,16 +83,17 @@ LatticeLab unifies all four analysis domains in a single HTML page that runs ent
 ```
 index.html          Application shell with 4 tab panels
 styles.css          Light/dark theme with CSS custom properties
-js/app.js           UI controller (890 lines, SVG chart rendering)
+js/app.js           UI controller (SVG chart rendering)
 src/engine/
-  ashby.js          Materials DB (25 materials), 6 performance indices, Pareto
-  lattice.js        Gibson-Ashby scaling for 3 architecture classes
-  composite.js      Halpin-Tsai E1/E2, Voigt/Reuss bounds, Tsai-Pagano
-  stress.js         Cantilever/3-point bend, Von Mises, fracture screening
+  ashby.js          Materials DB (25 materials), 6 performance indices, Pareto, ecoRank
+  lattice.js        Gibson-Ashby scaling, crush energy model, scaled K_IC
+  composite.js      Halpin-Tsai E1/E2, Voigt/Reuss bounds, Tsai-Pagano (3/8+5/8)
+  stress.js         Cantilever/3-point bend, Von Mises, unified verdict
   presets.js        4 presets, CSV/JSON/HTML export generators
   export.js         Browser download helpers
 scripts/check.js    Project hygiene verification (Syntax, URLs, paths, dashes)
-tests/              232 deterministic tests across 6 files
+tests/              270 deterministic tests across 7 files
+LICENSE             MIT License
 ```
 
 ### Key Equations Implemented
@@ -118,12 +125,12 @@ tests/              232 deterministic tests across 6 files
 
 ## Verification
 
-### Test Suite: 232 Deterministic Tests
+### Test Suite: 270 Deterministic Tests
 
 ```
 npm test
-# tests 232
-# pass 232
+# tests 270
+# pass 270
 # fail 0
 ```
 
@@ -135,6 +142,7 @@ npm test
 | stress.test.js | 51 | Exact stress/deflection values, Von Mises, scaling laws, edge cases |
 | presets.test.js | 38 | All 4 presets, export formats, spec sheets, determinism |
 | project.test.js | 20 | No external URLs, no randomness, no absolute paths, hygiene |
+| regression.test.js | 38 | Audit fix regressions: unified verdict, iso-line units, Tsai-Pagano, energy model, ecoRank |
 
 ### Project Checks
 
@@ -150,11 +158,20 @@ Verifies: JS syntax (node --check), zero external URLs, zero randomness, .nojeky
 ## How to Run
 
 ### Application
-Open `index.html` in any modern browser. No server, no build step, no internet required.
+Serve the directory with any static HTTP server (ES modules require HTTP, not file://):
+
+```bash
+python3 -m http.server 8000
+# or: npx serve .
+```
+
+Then open http://localhost:8000 in any modern browser. No build step, no internet required.
+
+Live hosted version: https://aariv.xyz/latticelab/
 
 ### Tests
 ```bash
-npm test        # 232 tests via node --test
+npm test        # 270 tests via node --test
 npm run check   # Project hygiene verification
 ```
 
@@ -182,13 +199,13 @@ LatticeLab directly addresses the Future Materials theme through:
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance. The codebase, including the materials database, engineering equation implementations, user interface, test suite, and documentation, was generated and refined through collaborative interaction with an AI coding assistant (Mistral Vibe, built on Mistral AI models). All code was reviewed, tested, and validated by the human developer before submission.
+This project was developed with AI assistance. AI coding tools (Mistral Vibe, built on Mistral AI models) assisted with implementing the codebase, including the materials database, engineering equation implementations, user interface, test suite, and documentation, through collaborative interaction with the human developer. Automated unit tests (270 tests via `node --test`) and project hygiene checks (`node scripts/check.js`) verified the calculations and code quality. The human developer directed project scope, selected materials, and made final decisions on features and documentation.
 
 Specific AI contributions:
 - Curated 25-material property database from published literature values
 - Implemented Ashby, Gibson-Ashby, Halpin-Tsai, Tsai-Pagano, and Euler-Bernoulli beam equations
 - Built SVG-based interactive visualizations with zero external dependencies
-- Authored 232 deterministic unit tests with exact value verification
+- Authored 270 deterministic unit tests with exact value verification
 - Written project documentation and this submission pack
 
 All engineering formulas are standard published models. Material properties are representative literature values for educational and demonstration purposes.
@@ -203,6 +220,6 @@ Built by draarivpatel-ui for the Future Materials Hackathon 2026.
 
 ## Links
 
-- **Demo**: Open `index.html` in any browser (fully offline)
+- **Live Demo**: https://aariv.xyz/latticelab/
 - **Repository**: Local git repository on `main` branch
 - **Devpost**: https://future-materials.devpost.com/

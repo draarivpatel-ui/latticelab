@@ -109,21 +109,69 @@ export function elasticBucklingStress(Es, relDensity, archId = 'bending') {
 }
 
 /**
- * Compute energy absorption per unit mass.
- * W/m = (sigma*^2 / (2 * E*)) / rho*
- * @param {number} sigmaStar - effective strength (MPa)
- * @param {number} EStar - effective modulus (GPa)
+ * Compute energy absorption per unit mass using the Gibson-Ashby
+ * densification/crush model for cellular solids.
+ *
+ * For elastomeric and plastic foams, the energy absorbed per unit volume
+ * up to densification strain eps_d is approximately:
+ *   W_V = sigma_pl * eps_d
+ * where sigma_pl is the plateau stress and eps_d = 1 - relDensity
+ * is the densification strain (Gibson and Ashby, "Cellular Solids", 2nd ed.).
+ *
+ * The plateau stress scales with relative density as sigma_pl ~ sigma_ys * relDensity^m.
+ * Energy per unit mass is then W_V / rhoStar.
+ *
+ * @param {number} sigmaStar - effective plateau strength (MPa)
+ * @param {number} EStar - effective modulus (GPa, unused in crush model, kept for API consistency)
  * @param {number} rhoStar - effective density (kg/m^3)
+ * @param {number} relDensity - relative density (for densification strain)
+ * @param {number} solidRho - solid parent density (kg/m^3, for densification strain)
  * @returns {number} energy absorption per unit mass (kJ/kg)
  */
-export function energyAbsorptionPerMass(sigmaStar, EStar, rhoStar) {
-  if (EStar <= 0 || rhoStar <= 0) return 0;
-  // sigma*^2 / (2*E*) gives energy per volume (MJ/m^3 when sigma in MPa, E in GPa)
-  // sigma in MPa = 1e6 Pa, E in GPa = 1e9 Pa
-  // sigma^2/(2E) = (1e6)^2/(2*1e9) = 1e12/2e9 = 500 J/m^3 per (MPa^2/GPa)
-  const energyPerVolume_J_m3 = (sigmaStar * sigmaStar) / (2 * EStar * 1000); // MJ/m^3
-  const energyPerMass_J_kg = (energyPerVolume_J_m3 * 1e6) / rhoStar; // J/kg
+export function energyAbsorptionPerMass(sigmaStar, EStar, rhoStar, relDensity = null, solidRho = null) {
+  if (rhoStar <= 0 || sigmaStar <= 0) return 0;
+
+  // Densification strain: eps_d = 1 - relDensity (Gibson-Ashby)
+  // Fall back to elastic energy model if relDensity not provided
+  if (relDensity === null || solidRho === null) {
+    // Legacy elastic energy: W = sigma^2 / (2E) per volume
+    if (EStar <= 0) return 0;
+    const energyPerVolume_MJ_m3 = (sigmaStar * sigmaStar) / (2 * EStar * 1000);
+    const energyPerMass_J_kg = (energyPerVolume_MJ_m3 * 1e6) / rhoStar;
+    return energyPerMass_J_kg / 1000; // kJ/kg
+  }
+
+  // Gibson-Ashby crush model: W_V = sigma_pl * eps_d
+  // eps_d = 1 - rho*/rho_s = 1 - relDensity
+  const densificationStrain = 1 - relDensity;
+  if (densificationStrain <= 0) return 0;
+
+  // sigmaStar in MPa = 1e6 Pa = 1 MJ/m^3 per unit strain
+  // W_V (MJ/m^3) = sigmaStar (MPa) * eps_d
+  const energyPerVolume_MJ_m3 = sigmaStar * densificationStrain;
+  // Convert to J/kg: (MJ/m^3 * 1e6 J/MJ) / (kg/m^3) = J/kg
+  const energyPerMass_J_kg = (energyPerVolume_MJ_m3 * 1e6) / rhoStar;
   return energyPerMass_J_kg / 1000; // kJ/kg
+}
+
+/**
+ * Compute scaled fracture toughness of a cellular lattice.
+ * K_IC_star scales with relative density as K_IC_star = K_IC_solid * relDensity^q
+ * where q is typically 1.0-1.5 for bending-dominated foams (Gibson-Ashby).
+ * @param {number} solidKIC - solid parent fracture toughness (MPa*m^0.5)
+ * @param {number} relDensity - relative density (rho_star / rho_solid)
+ * @param {string} archId - architecture id
+ * @returns {number} effective lattice fracture toughness (MPa*m^0.5)
+ */
+export function scaledFractureToughness(solidKIC, relDensity, archId = 'bending') {
+  validateRelDensity(relDensity);
+  const arch = ARCHITECTURES[archId];
+  if (!arch) throw new Error(`Unknown architecture: ${archId}`);
+
+  // Fracture toughness scaling exponent: typically matches strength exponent m
+  // for bending-dominated foams (cell edge bending controls crack propagation)
+  const q = arch.m;
+  return solidKIC * Math.pow(relDensity, q);
 }
 
 /**
@@ -143,7 +191,8 @@ export function analyzeLattice(solidMat, relDensity, archId = 'bending', orienta
   const EStar = effectiveModulus(solidMat.E, relDensity, archId, orientation);
   const sigmaStar = effectiveStrength(solidMat.sigma_y, relDensity, archId, orientation);
   const sigmaElStar = elasticBucklingStress(solidMat.E, relDensity, archId);
-  const energyAbs = energyAbsorptionPerMass(sigmaStar, EStar, rhoStar);
+  const energyAbs = energyAbsorptionPerMass(sigmaStar, EStar, rhoStar, relDensity, solidMat.rho);
+  const KICStar = solidMat.K_IC != null ? scaledFractureToughness(solidMat.K_IC, relDensity, archId) : null;
 
   // Specific properties (divided by effective density)
   const specificModulus = EStar / rhoStar;           // GPa/(kg/m^3)
@@ -158,6 +207,7 @@ export function analyzeLattice(solidMat, relDensity, archId = 'bending', orienta
     EStar,
     sigmaStar,
     sigmaElStar,
+    KICStar,
     energyAbsorption: energyAbs,
     specificModulus,
     specificStrength,

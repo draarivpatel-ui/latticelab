@@ -75,22 +75,23 @@ export function reussLowerBound(Em, Ef, Vf) {
 
 /**
  * Tsai-Pagano quasi-isotropic laminate estimate.
- * E_iso = (3*E_1 + 2*E_2 + 2*nu_12*E_1) / 5  (simplified)
- * More precisely: U1 = (3*E1 + 3*E2 + 2*nu12*E1 + 4*G12) / 8
- * For simplicity using: E_iso = (E_1 + E_2 + 2*nu_12*E_1 + 2*G_12) / 4
+ * Uses the standard invariant-based approximation:
+ *   E_iso = (3/8) * E1 + (5/8) * E2
+ * This is the widely-cited Tsai-Pagano weighting for quasi-isotropic
+ * laminates [0/±45/90]s where the in-plane stiffness is dominated by
+ * the transverse and shear contributions. Reduces to E1 when E1=E2
+ * (isotropic limit) and satisfies E2 <= E_iso <= E1.
+ * Reference: N.J. Pagano, "Exact Solutions for Rectangular Anisotropic
+ * Plates" and S.W. Tsai & E. Pagano invariant formulation.
  * @param {number} E1 - longitudinal modulus (GPa)
  * @param {number} E2 - transverse modulus (GPa)
- * @param {number} nu12 - major Poisson's ratio (default 0.3)
- * @param {number} G12 - in-plane shear modulus (GPa, default E2/2)
+ * @param {number} nu12 - major Poisson's ratio (unused, kept for API consistency)
+ * @param {number} G12 - in-plane shear modulus (unused, kept for API consistency)
  * @returns {number} quasi-isotropic modulus (GPa)
  */
 export function tsaiPaganoQuasiIsotropic(E1, E2, nu12 = 0.3, G12 = null) {
-  // Simplified Tsai-Pagano quasi-isotropic estimate.
-  // For a quasi-isotropic laminate (equal fiber orientation distribution),
-  // the effective modulus is approximated as the mean of longitudinal and
-  // transverse moduli. This reduces to E1 when E1=E2 (isotropic limit)
-  // and satisfies E2 <= E_iso <= E1.
-  return (E1 + E2) / 2;
+  // Standard Tsai-Pagano quasi-isotropic weighting: 3/8 * E1 + 5/8 * E2
+  return (3 / 8) * E1 + (5 / 8) * E2;
 }
 
 /**

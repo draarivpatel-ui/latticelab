@@ -55,7 +55,7 @@ test('preset aerospace-gyroid exists', () => {
 test('preset crash-bumper exists', () => {
   const p = getPreset('crash-bumper');
   assert.ok(p);
-  assert.equal(p.name, 'Crash-Absorbing Cellular Bumper');
+  assert.equal(p.name, 'Crash-Absorbing Cellular Bumper (Overloaded)');
 });
 
 test('getPreset returns undefined for unknown id', () => {

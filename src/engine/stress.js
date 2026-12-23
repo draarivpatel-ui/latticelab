@@ -1,9 +1,40 @@
 /**
  * Cantilever & 3-Point Bend Stress / Von Mises Safety Analyzer
  * Computes bending stress, shear stress, Von Mises equivalent stress,
- * deflection, part mass, and safety factor for 3D-printed parts.
+ * deflection, part mass, and a unified PASS/FAIL verdict accounting for
+ * yield, buckling, fracture, and deflection limit failure modes.
  * All equations deterministic. Fully deterministic.
  */
+
+/**
+ * Compute the unified structural verdict from all failure mode checks.
+ * @param {object} checks - { yieldSF, bucklingStress, appliedStress, fractureSF, deflection, deflectionLimit }
+ * @returns {object} { overallPass, failureModes, yieldPass, bucklingPass, fracturePass, deflectionPass }
+ */
+export function unifiedVerdict({ yieldSF, bucklingStress, appliedStress, fractureSF, deflection, deflectionLimit }) {
+  const failureModes = [];
+
+  const yieldPass = yieldSF >= 1.0;
+  if (!yieldPass) failureModes.push('yield');
+
+  const bucklingPass = bucklingStress == null || appliedStress < bucklingStress;
+  if (!bucklingPass) failureModes.push('buckling');
+
+  const fracturePass = fractureSF == null || fractureSF >= 1.0;
+  if (!fracturePass) failureModes.push('fracture');
+
+  const deflectionPass = deflectionLimit == null || deflection <= deflectionLimit;
+  if (!deflectionPass) failureModes.push('deflection');
+
+  return {
+    overallPass: failureModes.length === 0,
+    failureModes,
+    yieldPass,
+    bucklingPass,
+    fracturePass,
+    deflectionPass,
+  };
+}
 
 /**
  * Analyze a cantilever beam with point load at the tip.
@@ -15,9 +46,13 @@
  *   - E: effective modulus (GPa)
  *   - sigmaY: effective yield strength (MPa)
  *   - rho: effective density (kg/m^3)
- * @returns {object} stress analysis results
+ *   - bucklingStress: effective elastic buckling stress (MPa, optional)
+ *   - K_IC: effective fracture toughness (MPa*m^0.5, optional)
+ *   - crackLength: assumed crack length (mm, optional, default 1.0)
+ *   - deflectionLimit: maximum allowed deflection (mm, optional, default L/100)
+ * @returns {object} stress analysis results with unified verdict
  */
-export function analyzeCantilever({ L, b, h, F, E, sigmaY, rho }) {
+export function analyzeCantilever({ L, b, h, F, E, sigmaY, rho, bucklingStress = null, K_IC = null, crackLength = 1.0, deflectionLimit = null }) {
   validateBeamParams({ L, b, h, F, E, sigmaY, rho });
 
   // Cross-section properties (rectangular)
@@ -36,17 +71,12 @@ export function analyzeCantilever({ L, b, h, F, E, sigmaY, rho }) {
   // tau_max = 3/2 * V / A  where V = F
   const tauMax = 1.5 * F / A;         // MPa
 
-  // Von Mises equivalent stress at outer fiber (where sigma is max, tau is 0)
-  // At the neutral axis, sigma=0 and tau is max
-  // Combined worst case: sigma_vm = sqrt(sigma_x^2 + 3*tau_xy^2)
-  // At outer fiber: sigma_vm = sigma_bend (tau=0)
-  // At neutral axis: sigma_vm = sqrt(3) * tau_max
+  // Von Mises equivalent stress
   const sigmaVmOuter = sigmaBend;
   const sigmaVmNeutral = Math.sqrt(3) * tauMax;
   const sigmaVmMax = Math.max(sigmaVmOuter, sigmaVmNeutral);
 
   // Tip deflection: delta = F * L^3 / (3 * E * I)
-  // E in GPa = 1e9 Pa = 1e3 N/mm^2, I in mm^4, L in mm, F in N
   const E_N_mm2 = E * 1000;           // Convert GPa to N/mm^2 (MPa)
   const deltaTip = (F * L * L * L) / (3 * E_N_mm2 * I);  // mm
 
@@ -55,8 +85,30 @@ export function analyzeCantilever({ L, b, h, F, E, sigmaY, rho }) {
   const mass_kg = volume_m3 * rho;
   const mass_g = mass_kg * 1000;
 
-  // Safety factor
+  // Safety factor against yield
   const SF = sigmaY / sigmaVmMax;
+
+  // Default deflection limit: L/100
+  const defLimit = deflectionLimit != null ? deflectionLimit : L / 100;
+
+  // Fracture screening (if K_IC provided)
+  let fractureSF = null;
+  let K_I = null;
+  if (K_IC != null && K_IC > 0) {
+    const a_m = crackLength / 1000;
+    K_I = sigmaVmMax * Math.sqrt(Math.PI * a_m);
+    fractureSF = K_IC / K_I;
+  }
+
+  // Unified verdict across all failure modes
+  const verdict = unifiedVerdict({
+    yieldSF: SF,
+    bucklingStress,
+    appliedStress: sigmaVmMax,
+    fractureSF,
+    deflection: deltaTip,
+    deflectionLimit: defLimit,
+  });
 
   return {
     loadCase: 'cantilever',
@@ -75,8 +127,20 @@ export function analyzeCantilever({ L, b, h, F, E, sigmaY, rho }) {
     mass_kg,
     sigmaY,
     safetyFactor: SF,
-    passes: SF >= 1.0,
-    failureMode: SF < 1.0 ? 'yield' : (deltaTip > L / 50 ? 'excessive deflection' : 'none'),
+    bucklingStress,
+    K_IC,
+    K_I,
+    fractureSF,
+    crackLength,
+    deflectionLimit: defLimit,
+    passes: verdict.overallPass,
+    overallPass: verdict.overallPass,
+    failureModes: verdict.failureModes,
+    failureMode: verdict.failureModes.length > 0 ? verdict.failureModes[0] : 'none',
+    yieldPass: verdict.yieldPass,
+    bucklingPass: verdict.bucklingPass,
+    fracturePass: verdict.fracturePass,
+    deflectionPass: verdict.deflectionPass,
   };
 }
 
@@ -90,9 +154,13 @@ export function analyzeCantilever({ L, b, h, F, E, sigmaY, rho }) {
  *   - E: effective modulus (GPa)
  *   - sigmaY: effective yield strength (MPa)
  *   - rho: effective density (kg/m^3)
- * @returns {object} stress analysis results
+ *   - bucklingStress: effective elastic buckling stress (MPa, optional)
+ *   - K_IC: effective fracture toughness (MPa*m^0.5, optional)
+ *   - crackLength: assumed crack length (mm, optional, default 1.0)
+ *   - deflectionLimit: maximum allowed deflection (mm, optional, default L/100)
+ * @returns {object} stress analysis results with unified verdict
  */
-export function analyzeThreePointBend({ L, b, h, F, E, sigmaY, rho }) {
+export function analyzeThreePointBend({ L, b, h, F, E, sigmaY, rho, bucklingStress = null, K_IC = null, crackLength = 1.0, deflectionLimit = null }) {
   validateBeamParams({ L, b, h, F, E, sigmaY, rho });
 
   // Cross-section properties
@@ -124,8 +192,30 @@ export function analyzeThreePointBend({ L, b, h, F, E, sigmaY, rho }) {
   const mass_kg = volume_m3 * rho;
   const mass_g = mass_kg * 1000;
 
-  // Safety factor
+  // Safety factor against yield
   const SF = sigmaY / sigmaVmMax;
+
+  // Default deflection limit: L/100
+  const defLimit = deflectionLimit != null ? deflectionLimit : L / 100;
+
+  // Fracture screening (if K_IC provided)
+  let fractureSF = null;
+  let K_I = null;
+  if (K_IC != null && K_IC > 0) {
+    const a_m = crackLength / 1000;
+    K_I = sigmaVmMax * Math.sqrt(Math.PI * a_m);
+    fractureSF = K_IC / K_I;
+  }
+
+  // Unified verdict across all failure modes
+  const verdict = unifiedVerdict({
+    yieldSF: SF,
+    bucklingStress,
+    appliedStress: sigmaVmMax,
+    fractureSF,
+    deflection: deltaMid,
+    deflectionLimit: defLimit,
+  });
 
   return {
     loadCase: 'three-point-bend',
@@ -144,8 +234,20 @@ export function analyzeThreePointBend({ L, b, h, F, E, sigmaY, rho }) {
     mass_kg,
     sigmaY,
     safetyFactor: SF,
-    passes: SF >= 1.0,
-    failureMode: SF < 1.0 ? 'yield' : (deltaMid > L / 100 ? 'excessive deflection' : 'none'),
+    bucklingStress,
+    K_IC,
+    K_I,
+    fractureSF,
+    crackLength,
+    deflectionLimit: defLimit,
+    passes: verdict.overallPass,
+    overallPass: verdict.overallPass,
+    failureModes: verdict.failureModes,
+    failureMode: verdict.failureModes.length > 0 ? verdict.failureModes[0] : 'none',
+    yieldPass: verdict.yieldPass,
+    bucklingPass: verdict.bucklingPass,
+    fracturePass: verdict.fracturePass,
+    deflectionPass: verdict.deflectionPass,
   };
 }
 
