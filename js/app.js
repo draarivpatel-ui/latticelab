@@ -74,6 +74,11 @@ function initTabs() {
   const buttons = document.querySelectorAll('.tab-btn');
   buttons.forEach(btn => {
     btn.addEventListener('click', () => {
+      if (!isDemoProgrammaticTabSwitch) {
+        clearDemoTimers();
+        const toast = document.getElementById('demo-toast');
+        if (toast) toast.classList.add('hidden');
+      }
       buttons.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
       btn.classList.add('active');
       btn.setAttribute('aria-selected', 'true');
@@ -152,7 +157,7 @@ function renderVerdictBanner() {
   }
 
   textEl.textContent = result.text;
-  banner.dataset.status = result.status || (result.ok ? 'info' : 'warn');
+  banner.dataset.status = String(result.status || (result.ok ? 'info' : 'warn')).toLowerCase();
 }
 
 // ---------------------------------------------------------------------------
@@ -1261,6 +1266,7 @@ const DEMO_STEP_MS = 5000;
 
 let demoTimers = [];
 let demoToastTimer = null;
+let isDemoProgrammaticTabSwitch = false;
 
 function clearDemoTimers() {
   for (const t of demoTimers) clearTimeout(t);
@@ -1285,7 +1291,12 @@ function showDemoToast(message) {
 
 function runDemoStep(stepIndex) {
   const tab = DEMO_TABS[stepIndex];
-  document.querySelector(`[data-tab="${tab}"]`).click();
+  isDemoProgrammaticTabSwitch = true;
+  try {
+    document.querySelector(`[data-tab="${tab}"]`).click();
+  } finally {
+    isDemoProgrammaticTabSwitch = false;
+  }
 
   if (tab === 'ashby') {
     showDemoToast('Step 1/4: Ashby Explorer - Stiff Beam E^(1/2)/rho iso-lines, Pareto frontier, and live rankings.');
