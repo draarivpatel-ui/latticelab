@@ -63,6 +63,7 @@ console.log('\nLatticeLab Project Checks\n');
 
 console.log('1. Syntax Check (node --check)');
 const jsFiles = [
+  join(rootDir, 'sw.js'),
   ...findFiles(join(rootDir, 'src'), '.js'),
   ...findFiles(join(rootDir, 'js'), '.js'),
   ...findFiles(join(rootDir, 'scripts'), '.js'),
@@ -116,12 +117,18 @@ check('styles.css: no url() references', () => {
   assert(!content.includes('url('), 'Found url() in styles.css');
 });
 
+check('sw.js: no external URLs', () => {
+  const content = readFileSync(join(rootDir, 'sw.js'), 'utf-8');
+  assert(!/https?:\/\//i.test(content), 'Found external http(s) URL in sw.js');
+});
+
 // ---------------------------------------------------------------------------
 // 3. Zero randomness (skip self)
 // ---------------------------------------------------------------------------
 
 console.log('\n3. Zero Randomness');
 const allJsFiles = [
+  join(rootDir, 'sw.js'),
   ...findFiles(join(rootDir, 'src'), '.js'),
   ...findFiles(join(rootDir, 'js'), '.js'),
   ...findFiles(join(rootDir, 'scripts'), '.js'),
@@ -155,6 +162,7 @@ check('.nojekyll is 0 bytes', () => {
 
 console.log('\n5. Zero Absolute User Paths');
 const textFiles = [
+  join(rootDir, 'sw.js'),
   ...findFiles(join(rootDir, 'src'), '.js'),
   ...findFiles(join(rootDir, 'js'), '.js'),
   ...findFiles(join(rootDir, 'scripts'), '.js'),
@@ -219,7 +227,7 @@ for (const doc of docFiles) {
 
 console.log('\n8. Required Files');
 const requiredFiles = [
-  'package.json', 'index.html', 'styles.css', 'js/app.js',
+  'package.json', 'index.html', 'styles.css', 'sw.js', 'js/app.js',
   'src/engine/ashby.js', 'src/engine/lattice.js', 'src/engine/composite.js',
   'src/engine/stress.js', 'src/engine/presets.js', 'src/engine/export.js',
   'scripts/check.js', 'README.md', 'DEVPOST_SUBMISSION_PACK.md', '.nojekyll',

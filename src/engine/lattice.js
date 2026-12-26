@@ -27,7 +27,7 @@ export const ARCHITECTURES = {
     m: 1,
     C1: 0.3,
     C2: 0.3,
-    bucklingExp: 1,
+    bucklingExp: 2,  // Euler strut buckling scales as (rho_star/rho_s)^2 (Deshpande-Ashby-Fleck)
     description: 'Cell struts carry axial loads. High stiffness and strength even at low relative density.',
   },
   gyroid: {
@@ -92,20 +92,24 @@ export function effectiveStrength(sigmaYs, relDensity, archId = 'bending', orien
 
 /**
  * Compute elastic buckling stress of a cellular lattice.
- * sigma_el* = C3 * E_s * (rho_star/rho_s)^bucklingExp
+ * sigma_el* = C3 * E_s * (rho_star/rho_s)^bucklingExp * anisotropyKnockdown
  * @param {number} Es - solid modulus (GPa)
  * @param {number} relDensity - relative density
  * @param {string} archId - architecture id
+ * @param {string} orientation - 'XY' | 'Z'
  * @returns {number} elastic buckling stress (MPa)
  */
-export function elasticBucklingStress(Es, relDensity, archId = 'bending') {
+export function elasticBucklingStress(Es, relDensity, archId = 'bending', orientation = 'XY') {
   validateRelDensity(relDensity);
   const arch = ARCHITECTURES[archId];
   if (!arch) throw new Error(`Unknown architecture: ${archId}`);
+  const aniso = ANISOTROPY[orientation];
+  if (!aniso) throw new Error(`Unknown orientation: ${orientation}`);
 
   // Buckling stress in MPa: E_s in GPa -> convert to MPa (x1000)
+  // Scales with build-direction modulus knockdown (Euler buckling ~ E_s)
   const C3 = 0.05;
-  return C3 * Es * 1000 * Math.pow(relDensity, arch.bucklingExp);
+  return C3 * Es * 1000 * Math.pow(relDensity, arch.bucklingExp) * aniso.modulus;
 }
 
 /**
@@ -190,7 +194,7 @@ export function analyzeLattice(solidMat, relDensity, archId = 'bending', orienta
   const rhoStar = solidMat.rho * relDensity;
   const EStar = effectiveModulus(solidMat.E, relDensity, archId, orientation);
   const sigmaStar = effectiveStrength(solidMat.sigma_y, relDensity, archId, orientation);
-  const sigmaElStar = elasticBucklingStress(solidMat.E, relDensity, archId);
+  const sigmaElStar = elasticBucklingStress(solidMat.E, relDensity, archId, orientation);
   const energyAbs = energyAbsorptionPerMass(sigmaStar, EStar, rhoStar, relDensity, solidMat.rho);
   const KICStar = solidMat.K_IC != null ? scaledFractureToughness(solidMat.K_IC, relDensity, archId) : null;
 

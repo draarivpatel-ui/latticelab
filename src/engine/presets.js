@@ -4,7 +4,7 @@
  * All deterministic. Fully deterministic.
  */
 
-import { getMaterial, MATERIALS, performanceIndex, rankByIndex } from './ashby.js';
+import { getMaterial, MATERIALS, PERFORMANCE_INDICES, performanceIndex, rankByIndex } from './ashby.js';
 import { analyzeLattice, ARCHITECTURES, scaledFractureToughness } from './lattice.js';
 import { analyzeComposite } from './composite.js';
 import { analyzeCantilever, analyzeThreePointBend } from './stress.js';
@@ -204,10 +204,9 @@ export function generateSpecSheet(materialId) {
   const mat = getMaterial(materialId);
   if (!mat) throw new Error(`Unknown material: ${materialId}`);
 
-  const indices = ['E/rho', 'E^0.5/rho', 'E^0.333/rho', 'sigma_y/rho', 'sigma_y^0.667/rho', 'sigma_y^0.5/rho'];
-  const indexRows = indices.map(idx => {
-    const val = performanceIndex(mat, idx);
-    return `<tr><td>${idx}</td><td>${val.toExponential(4)}</td></tr>`;
+  const indexRows = PERFORMANCE_INDICES.map(def => {
+    const val = performanceIndex(mat, def.id);
+    return `<tr><td>${def.id}</td><td>${val.toExponential(4)}</td><td>${def.unit}</td></tr>`;
   }).join('\n');
 
   return `<!DOCTYPE html>
@@ -242,7 +241,7 @@ th { background: #1a1a2e; color: #fff; }
 </table>
 <h2>Ashby Performance Indices</h2>
 <table>
-<tr><th>Index</th><th>Value</th></tr>
+<tr><th>Index</th><th>Value</th><th>Unit</th></tr>
 ${indexRows}
 </table>
 <div class="footer">

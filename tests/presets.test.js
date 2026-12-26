@@ -208,10 +208,12 @@ test('generateSpecSheet contains material properties', () => {
   assert.ok(html.includes('114'));  // modulus
 });
 
-test('generateSpecSheet contains performance indices', () => {
+test('generateSpecSheet contains performance indices with units', () => {
   const html = generateSpecSheet('al6061');
   assert.ok(html.includes('E/rho'));
   assert.ok(html.includes('sigma_y/rho'));
+  assert.ok(html.includes('Pa/(kg/m^3)'));
+  assert.ok(html.includes('Pa^(1/2)/(kg/m^3)'));
 });
 
 test('generateSpecSheet throws for unknown material', () => {

@@ -184,15 +184,27 @@ test('elasticBucklingStress bending scales as rd^2', () => {
   assert.ok(Math.abs(ratio - expected) < 1e-10);
 });
 
-test('elasticBucklingStress stretching scales as rd^1', () => {
+test('elasticBucklingStress stretching scales as rd^2 (Euler strut buckling)', () => {
   const Es = 70;
   const rd1 = 0.20;
   const rd2 = 0.40;
   const s1 = elasticBucklingStress(Es, rd1, 'stretching');
   const s2 = elasticBucklingStress(Es, rd2, 'stretching');
   const ratio = s2 / s1;
-  const expected = rd2 / rd1;
+  const expected = Math.pow(rd2 / rd1, 2);
   assert.ok(Math.abs(ratio - expected) < 1e-10);
+});
+
+test('elasticBucklingStress Z orientation applies modulus knockdown', () => {
+  const Es = 70;
+  const rd = 0.30;
+  const xy = elasticBucklingStress(Es, rd, 'stretching', 'XY');
+  const z = elasticBucklingStress(Es, rd, 'stretching', 'Z');
+  assert.ok(Math.abs(z / xy - ANISOTROPY.Z.modulus) < 1e-10);
+});
+
+test('elasticBucklingStress throws for unknown orientation', () => {
+  assert.throws(() => elasticBucklingStress(70, 0.30, 'stretching', 'XX'), /Unknown orientation/);
 });
 
 // ---------------------------------------------------------------------------

@@ -20,32 +20,31 @@ Existing tools are either cloud-dependent (breaking offline workflows), use blac
 
 ### Ashby Chart Explorer
 - 25 engineering and advanced materials across 5 families (polymers, metals, composites, ceramics, metamaterials)
-- Interactive log-log bubble chart with family filtering
+- Interactive log-log bubble chart with family filtering, collision-free material labels, and viewport-clamped tooltips
 - 6 selectable axes: density, modulus, yield strength, fracture toughness, embodied CO2, cost
-- 6 exact Ashby performance indices with iso-index slope lines (unit-correct in GPa/MPa):
+- 6 exact Ashby performance indices with unit-correct iso-index slope lines (defaults on load to Stiff Beam `E^(1/2)/rho` with Pareto frontier active, and auto-switches Y axis when selecting strength indices):
   - Stiff tie: E/rho
   - Stiff beam: E^(1/2)/rho
   - Stiff plate: E^(1/3)/rho
   - Strong tie: sigma_y/rho
   - Strong beam: sigma_y^(2/3)/rho
   - Strong plate: sigma_y^(1/2)/rho
-- Pareto frontier overlay with toggle for multi-objective optimization
+- Pareto frontier overlay and live rankings filtered by active material families, displaying explicit SI engineering units
 - Low-Carbon Eco Ranking view (materials sorted by embodied CO2)
-- Live ranking panel
-- Click any bubble to download a printable material spec sheet
+- Click any bubble to download a printable material spec sheet with explicit units
 - CO2 and cost shown in material tooltips
 
 ### Cellular Lattice Designer
 - Gibson-Ashby scaling for three architecture classes:
-  - Bending-dominated (Kelvin/cubic foam): n=2, m=1.5
-  - Stretching-dominated (octet-truss): n=1, m=1
-  - TPMS gyroid: n=1.6, m=1.35
+  - Bending-dominated (Kelvin/cubic foam): n=2, m=1.5, p=2
+  - Stretching-dominated (octet-truss): n=1, m=1, p=2 (Deshpande-Ashby-Fleck Euler strut buckling)
+  - TPMS gyroid: n=1.6, m=1.35, p=1.8
 - Relative density range: 0.05 to 0.80
-- Print-layer anisotropy knockdown (XY vs Z build orientation)
-- Computes effective modulus E*, yield strength sigma*, elastic buckling stress, scaled fracture toughness K_IC*, density-dependent crush energy absorption (Gibson-Ashby densification model), and specific properties
-- Live scaling curves for all three architectures with y-axis tick labels
+- Print-layer anisotropy knockdown (XY vs Z build orientation) applied to modulus, strength, and elastic buckling stress
+- Computes effective modulus E*, yield strength sigma*, elastic buckling stress, scaled fracture toughness K_IC*, density-dependent crush energy absorption (Gibson-Ashby densification model), and specific properties with explicit engineering units
+- Live dual-axis scaling curves for all three architectures with full left/right axes, tick labels, and solid (`E*`) vs dashed (`sigma*`) legend
 - Embodied CO2 per kg displayed in results
-- "Send Lattice to Stress Tab" button transfers current lattice configuration to stress analysis
+- "Send Lattice to Stress Tab" button transfers current lattice configuration and explicit material CO2 intensity to stress analysis
 
 ### Composite Halpin-Tsai Lab
 - Halpin-Tsai longitudinal modulus E_1 with aspect ratio dependence
@@ -80,9 +79,10 @@ Existing tools are either cloud-dependent (breaking offline workflows), use blac
 ```
 latticelab-futurematerials/
 ├── index.html              # Single-page application shell
-├── styles.css              # Light/dark theme, materials-science aesthetic
+├── styles.css              # Light/dark theme, responsive materials-science aesthetic
+├── sw.js                   # Cache-first precaching Service Worker (latticelab-v2)
 ├── js/
-│   └── app.js              # UI controller, SVG chart rendering
+│   └── app.js              # UI controller, SVG chart rendering, SW registration
 ├── src/
 │   └── engine/
 │       ├── ashby.js        # Materials database + performance indices + Pareto
@@ -139,7 +139,7 @@ sigma_el*      = C3 * E_s * (rho*/rho_s)^p
 | Architecture | n (modulus) | m (strength) | p (buckling) |
 |-------------|-------------|--------------|--------------|
 | Bending-dominated | 2 | 1.5 | 2 |
-| Stretching-dominated | 1 | 1 | 1 |
+| Stretching-dominated | 1 | 1 | 2 |
 | TPMS Gyroid | 1.6 | 1.35 | 1.8 |
 
 ### Halpin-Tsai Composite Moduli
@@ -200,7 +200,7 @@ Live hosted version: https://aariv.xyz/latticelab/
 npm test
 ```
 
-Expected output: **270 tests, 270 pass, 0 fail**
+Expected output: **284 tests, 284 pass, 0 fail**
 
 ### Running Project Checks
 
@@ -208,21 +208,23 @@ Expected output: **270 tests, 270 pass, 0 fail**
 npm run check
 ```
 
-Verifies: syntax on all JS files, zero external URLs, zero randomness, .nojekyll is 0 bytes, zero absolute user paths, zero em/en dashes in docs, AI disclosure present, all required files exist.
+Expected output: **158 passed, 0 failed**
+
+Verifies: syntax on all JS files (including `sw.js`), zero external URLs, zero randomness, .nojekyll is 0 bytes, zero absolute user paths, zero em/en dashes in docs, AI disclosure present, all required files exist.
 
 ## Testing
 
-The test suite contains **270 deterministic unit tests** across 7 test files:
+The test suite contains **284 deterministic unit tests** across 7 test files:
 
 | Test File | Tests | Coverage |
 |-----------|-------|----------|
-| ashby.test.js | 40 | Materials DB integrity, all 6 performance indices, ranking order, Pareto optimality, iso-line geometry |
-| lattice.test.js | 42 | Architecture definitions, modulus/strength scaling, monotonicity, stretching > bending at low density, anisotropy ratios, buckling scaling, energy absorption, determinism |
+| ashby.test.js | 40 | Materials DB integrity, family taxonomy, all 6 performance indices with units, ranking order, Pareto optimality, iso-line geometry |
+| lattice.test.js | 44 | Architecture definitions, modulus/strength scaling, monotonicity, stretching > bending at low density, Euler strut buckling (p=2) and Z-orientation knockdown, energy absorption, determinism |
 | composite.test.js | 41 | Endpoint limits (V_f=0, V_f=1), Voigt/Reuss bound compliance across full V_f range, monotonicity, aspect ratio effects, exact values, Tsai-Pagano, E1 >= E2 |
-| stress.test.js | 51 | Exact cantilever and 3-point bend values, Von Mises formula verification, stress profile shape, fracture screening, scaling laws (F, L, E, h dependence), validation errors, zero-load edge cases |
-| presets.test.js | 38 | All 4 presets, preset analysis integration, CSV/JSON export format, spec sheet generation, determinism, no external URLs in exports |
-| project.test.js | 20 | No randomness in source, no external URLs, no absolute paths, .nojekyll 0 bytes, no em/en dashes, AI disclosure, syntax validity, project structure |
-| regression.test.js | 38 | Regression tests for audit fixes: CO2/cost axes, ecoRank, unified verdict, iso-line units, Tsai-Pagano 3/8+5/8, density-dependent energy absorption, scaled fracture toughness, no duplicate materials, preset deflection sanity |
+| stress.test.js | 55 | Exact cantilever and 3-point bend values, Von Mises formula verification, stress profile shape, fracture screening, negative/zero crackLength validation, scaling laws, zero-load edge cases |
+| presets.test.js | 38 | All 4 presets, preset analysis integration, CSV/JSON export format, unit-complete spec sheet generation, determinism, no external URLs in exports |
+| project.test.js | 21 | No randomness in source, no external URLs, no absolute paths, .nojekyll 0 bytes, no em/en dashes, AI disclosure, syntax validity, sw.js precaching check, project structure |
+| regression.test.js | 45 | Regression tests for audit fixes: CO2/cost axes, ecoRank, unified verdict, iso-line units, Tsai-Pagano 3/8+5/8, crush energy model, scaled K_IC, family classification, octet buckling/anisotropy, pre-filtered Pareto/rankings, SW registration, UI/doc hygiene |
 
 ### Test Categories
 
@@ -233,7 +235,7 @@ The test suite contains **270 deterministic unit tests** across 7 test files:
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance. AI coding tools (Mistral Vibe, built on Mistral AI models) assisted with implementing the materials database, engineering equations, user interface, test suite, and documentation through collaborative interaction with the human developer. Automated unit tests (270 tests via `node --test`) and project hygiene checks (`node scripts/check.js`) verified the calculations and code quality. The human developer directed the project scope, selected materials, and made final decisions on features and documentation.
+This project was developed with AI assistance. AI coding tools (Mistral Vibe, built on Mistral AI models) assisted with implementing the materials database, engineering equations, user interface, test suite, and documentation through collaborative interaction with the human developer. Automated unit tests (284 tests via `node --test`) and project hygiene checks (158 checks via `node scripts/check.js`) verified the calculations and code quality. The human developer directed the project scope, selected materials, and made final decisions on features and documentation.
 
 AI coding tools contributed to:
 

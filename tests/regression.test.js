@@ -2,11 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MATERIALS, performanceIndex, isoLine, ecoRank, getMaterial,
-  PERFORMANCE_INDICES,
+  PERFORMANCE_INDICES, paretoFrontier, rankByIndex, byFamily,
 } from '../src/engine/ashby.js';
 import {
   analyzeLattice, energyAbsorptionPerMass, scaledFractureToughness,
-  ARCHITECTURES,
+  elasticBucklingStress, ARCHITECTURES, ANISOTROPY,
 } from '../src/engine/lattice.js';
 import { tsaiPaganoQuasiIsotropic, analyzeComposite } from '../src/engine/composite.js';
 import {
@@ -425,4 +425,85 @@ test('REGRESSION: nitinol and si3n4 replace former duplicates', () => {
 
 test('REGRESSION: material count is 25', () => {
   assert.equal(MATERIALS.length, 25);
+});
+
+// ---------------------------------------------------------------------------
+// Tough Judge Audit Fixes (P0 + P1)
+// ---------------------------------------------------------------------------
+
+test('REGRESSION: Nitinol is classified as metal and Silicon Nitride as ceramic', () => {
+  assert.equal(getMaterial('nitinol').family, 'metal');
+  assert.equal(getMaterial('si3n4').family, 'ceramic');
+  const metas = byFamily('metamaterial').map(m => m.id).sort();
+  assert.deepEqual(metas, ['carbon_aero', 'graphene']);
+});
+
+test('REGRESSION: octet-truss buckling exponent is 2 and Z-orientation applies modulus knockdown', () => {
+  assert.equal(ARCHITECTURES.stretching.bucklingExp, 2);
+  const ti = getMaterial('ti64');
+  const xy = analyzeLattice(ti, 0.25, 'stretching', 'XY');
+  const z = analyzeLattice(ti, 0.25, 'stretching', 'Z');
+  assert.ok(Math.abs(z.sigmaElStar / xy.sigmaElStar - ANISOTROPY.Z.modulus) < 1e-10);
+  const direct = elasticBucklingStress(ti.E, 0.25, 'stretching', 'Z');
+  assert.ok(Math.abs(z.sigmaElStar - direct) < 1e-10);
+});
+
+test('REGRESSION: paretoFrontier and rankByIndex support pre-filtered material subsets', () => {
+  const metalsOnly = byFamily('metal');
+  const front = paretoFrontier('rho', 'E', true, false, metalsOnly);
+  assert.ok(front.length > 0);
+  for (const p of front) {
+    assert.equal(p.material.family, 'metal');
+  }
+  // Without metamaterials/composites, Al 6061 or Mg AZ31 / Inconel / 316L appear on metal frontier
+  const ids = front.map(p => p.material.id);
+  assert.ok(ids.includes('mgaz31') || ids.includes('al6061'));
+
+  const ranked = rankByIndex('E^0.5/rho', metalsOnly);
+  assert.equal(ranked.length, metalsOnly.length);
+  for (const r of ranked) {
+    assert.equal(r.material.family, 'metal');
+  }
+
+  const eco = ecoRank(metalsOnly);
+  assert.equal(eco.length, metalsOnly.length);
+  for (const r of eco) {
+    assert.equal(r.material.family, 'metal');
+  }
+});
+
+test('REGRESSION: index.html has no subtitle tagline and defaults Ashby to Stiff Beam + Pareto', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf-8');
+  assert.ok(!html.includes('app-subtitle'), 'Subtitle span should be removed from index.html');
+  assert.ok(html.includes('value="E^0.5/rho" selected'), 'Default Ashby index should be E^0.5/rho');
+  assert.ok(html.includes('id="ashby-pareto-toggle" checked'), 'Pareto frontier toggle should be checked by default');
+  assert.ok(html.includes('id="demo-toast"'), 'Guided Demo toast element should exist');
+});
+
+test('REGRESSION: styles.css removes .app-subtitle and includes mobile 640px responsive rules', async () => {
+  const fs = await import('node:fs');
+  const css = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf-8');
+  assert.ok(!css.includes('.app-subtitle'), 'Unused .app-subtitle rule should be removed');
+  assert.ok(css.includes('@media (max-width: 640px)'), 'Mobile responsive media query missing');
+  assert.ok(css.includes('.button-row'), 'Button row flex/gap class missing');
+});
+
+test('REGRESSION: app.js registers ./sw.js, tracks co2PerKg explicitly, resets bucklingStress, and clamps composite inputs', async () => {
+  const fs = await import('node:fs');
+  const appSrc = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf-8');
+  assert.ok(appSrc.includes("navigator.serviceWorker.register('./sw.js')"), 'Service worker registration missing');
+  assert.ok(appSrc.includes('stressState.co2PerKg = mat.co2'), 'Explicit co2PerKg tracking missing');
+  assert.ok(appSrc.includes('stressState.bucklingStress = null'), 'bucklingStress reset missing');
+  assert.ok(appSrc.includes('clampPositive'), 'Positive input clamping for composite inputs missing');
+  assert.ok(appSrc.includes('Solid: E* (GPa)') && appSrc.includes('Dashed: sigma* (MPa)'), 'Lattice line style legend missing');
+  assert.ok(appSrc.includes('GPa/(kg/m^3)') && appSrc.includes('MPa/(kg/m^3)'), 'Lattice specific property units missing');
+});
+
+test('REGRESSION: DEVPOST_SUBMISSION_PACK.md uses real GitHub repo URL, not placeholder', async () => {
+  const fs = await import('node:fs');
+  const pack = fs.readFileSync(new URL('../DEVPOST_SUBMISSION_PACK.md', import.meta.url), 'utf-8');
+  assert.ok(!pack.includes('Local git repository on'), 'Placeholder repo link still present');
+  assert.ok(pack.includes('https://github.com/draarivpatel-ui/latticelab'), 'GitHub repository URL missing');
+  assert.ok(pack.includes('https://aariv.xyz/latticelab/'), 'Live demo URL missing');
 });

@@ -70,6 +70,7 @@ test('metal family contains expected materials', () => {
   assert.ok(ids.includes('ti64'));
   assert.ok(ids.includes('ss316l'));
   assert.ok(ids.includes('mgaz31'));
+  assert.ok(ids.includes('nitinol'));
 });
 
 test('composite family contains expected materials', () => {
@@ -86,11 +87,15 @@ test('ceramic family contains expected materials', () => {
   assert.ok(ids.includes('sic'));
   assert.ok(ids.includes('alumina'));
   assert.ok(ids.includes('boro'));
+  assert.ok(ids.includes('si3n4'));
 });
 
-test('metamaterial family is non-empty', () => {
+test('metamaterial family contains only genuine metamaterials/nanomaterials', () => {
   const metas = byFamily('metamaterial');
-  assert.ok(metas.length > 0);
+  const ids = metas.map(m => m.id);
+  assert.equal(metas.length, 2);
+  assert.ok(ids.includes('carbon_aero'));
+  assert.ok(ids.includes('graphene'));
 });
 
 test('getMaterial returns correct material by id', () => {
@@ -269,6 +274,7 @@ test('each performance index has required fields', () => {
     assert.ok(idx.id);
     assert.ok(idx.label);
     assert.ok(idx.formula);
+    assert.ok(idx.unit);
     assert.ok(typeof idx.slope === 'number');
     assert.ok(idx.axis === 'E' || idx.axis === 'sigma_y');
   }

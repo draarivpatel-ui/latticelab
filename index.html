@@ -10,7 +10,6 @@
   <header class="app-header">
     <div class="header-left">
       <h1 class="app-title">LatticeLab</h1>
-      <span class="app-subtitle">Ashby Materials Selection & Cellular Lattice Mechanics</span>
     </div>
     <div class="header-right">
       <button id="theme-toggle" class="btn btn-icon" title="Toggle theme" aria-label="Toggle theme">
@@ -19,6 +18,8 @@
       <button id="demo-btn" class="btn btn-primary" title="Run guided demo">Guided Demo</button>
     </div>
   </header>
+
+  <div id="demo-toast" class="demo-toast hidden" role="status" aria-live="polite"></div>
 
   <nav class="tab-nav" role="tablist">
     <button class="tab-btn active" data-tab="ashby" role="tab" aria-selected="true">Ashby Chart Explorer</button>
@@ -60,7 +61,7 @@
             <select id="ashby-index">
               <option value="">None</option>
               <option value="E/rho">Stiff Tie: E/rho</option>
-              <option value="E^0.5/rho">Stiff Beam: E^(1/2)/rho</option>
+              <option value="E^0.5/rho" selected>Stiff Beam: E^(1/2)/rho</option>
               <option value="E^0.333/rho">Stiff Plate: E^(1/3)/rho</option>
               <option value="sigma_y/rho">Strong Tie: sigma_y/rho</option>
               <option value="sigma_y^0.667/rho">Strong Beam: sigma_y^(2/3)/rho</option>
@@ -78,12 +79,12 @@
             </div>
           </div>
           <div class="control-group">
-            <label class="checkbox-label"><input type="checkbox" id="ashby-pareto-toggle"> Show Pareto Frontier</label>
+            <label class="checkbox-label"><input type="checkbox" id="ashby-pareto-toggle" checked> Show Pareto Frontier</label>
           </div>
           <div class="control-group">
             <label class="checkbox-label"><input type="checkbox" id="ashby-eco-toggle"> Low-Carbon Eco Ranking</label>
           </div>
-          <div class="control-group">
+          <div class="control-group button-row">
             <button id="ashby-export-csv" class="btn">Export CSV</button>
             <button id="ashby-export-json" class="btn">Export JSON</button>
             <button id="ashby-export-ranking-csv" class="btn">Ranking CSV</button>
@@ -129,7 +130,7 @@
               <option value="Z">Z (build direction)</option>
             </select>
           </div>
-          <div class="control-group">
+          <div class="control-group button-row">
             <button id="lattice-export-csv" class="btn">Export Curve CSV</button>
             <button id="lattice-send-to-stress" class="btn btn-primary">Send Lattice to Stress Tab</button>
           </div>
@@ -162,7 +163,7 @@
             <label for="comp-ar">Fiber Aspect Ratio L/D</label>
             <input type="number" id="comp-ar" value="50" step="1" min="1">
           </div>
-          <div class="control-group">
+          <div class="control-group button-row">
             <button id="comp-export-csv" class="btn">Export CSV</button>
           </div>
           <div id="comp-results" class="results-panel"></div>

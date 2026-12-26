@@ -258,6 +258,17 @@ test('js/app.js exists', () => {
   assert.ok(stat.isFile());
 });
 
+test('sw.js exists and has valid syntax without external URLs', async () => {
+  const { execSync } = await import('node:child_process');
+  const file = join(rootDir, 'sw.js');
+  const stat = statSync(file);
+  assert.ok(stat.isFile());
+  execSync(`node --check "${file}"`, { stdio: 'pipe' });
+  const content = readFileSync(file, 'utf-8');
+  assert.ok(content.includes("CACHE_NAME = 'latticelab-v2'"));
+  assert.ok(!/https?:\/\//i.test(content));
+});
+
 test('all 6 engine modules exist', () => {
   const modules = ['ashby.js', 'lattice.js', 'composite.js', 'stress.js', 'presets.js', 'export.js'];
   for (const mod of modules) {

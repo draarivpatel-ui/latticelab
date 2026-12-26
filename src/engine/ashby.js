@@ -27,6 +27,7 @@ export const MATERIALS = [
   { id: 'mgaz31',    name: 'Mg AZ31',          family: 'metal',      rho: 1770,  E: 45,    sigma_y: 200,  K_IC: 15,   k: 96,   T_max: 150,  co2: 20,   cost: 5 },
   { id: 'cu',        name: 'Copper C110',      family: 'metal',      rho: 8940,  E: 117,   sigma_y: 220,  K_IC: 90,   k: 390,  T_max: 200,  co2: 4.0,  cost: 9 },
   { id: 'in718',     name: 'Inconel 718',      family: 'metal',      rho: 8190,  E: 200,   sigma_y: 1030, K_IC: 95,   k: 11,   T_max: 700,  co2: 25,   cost: 60 },
+  { id: 'nitinol',   name: 'Nitinol (NiTi)',   family: 'metal',      rho: 6450,  E: 75,    sigma_y: 500,  K_IC: 50,   k: 18,   T_max: 400,  co2: 40,   cost: 80 },
 
   // --- Composites ---
   { id: 'cfrp',      name: 'CFRP (T300/Epoxy)', family: 'composite', rho: 1600,  E: 135,   sigma_y: 1500, K_IC: 35,   k: 5,    T_max: 180,  co2: 25,   cost: 40 },
@@ -39,11 +40,10 @@ export const MATERIALS = [
   { id: 'alumina',   name: 'Alumina (Al2O3)',  family: 'ceramic',   rho: 3970,  E: 370,   sigma_y: 400,  K_IC: 4,    k: 30,   T_max: 1700, co2: 8,    cost: 10 },
   { id: 'boro',      name: 'Borosilicate',     family: 'ceramic',   rho: 2230,  E: 64,    sigma_y: 70,   K_IC: 0.8,  k: 1.2,  T_max: 500,  co2: 2,    cost: 3 },
   { id: 'zro2',      name: 'Zirconia (ZrO2)',  family: 'ceramic',   rho: 6100,  E: 210,   sigma_y: 800,  K_IC: 8,    k: 2.5,  T_max: 1200, co2: 15,   cost: 25 },
+  { id: 'si3n4',     name: 'Silicon Nitride',  family: 'ceramic',   rho: 3200,  E: 310,   sigma_y: 600,  K_IC: 6,    k: 30,   T_max: 1200, co2: 10,   cost: 20 },
 
-  // --- Metamaterials / Advanced ---
+  // --- Metamaterials / Nanomaterials ---
   { id: 'carbon_aero', name: 'Carbon Aerogel', family: 'metamaterial', rho: 200, E: 0.01, sigma_y: 0.5, K_IC: 0.01, k: 0.02, T_max: 400, co2: 50, cost: 200 },
-  { id: 'nitinol',     name: 'Nitinol (NiTi)',  family: 'metamaterial', rho: 6450, E: 75,  sigma_y: 500,  K_IC: 50,  k: 18,  T_max: 400,  co2: 40,  cost: 80 },
-  { id: 'si3n4',       name: 'Silicon Nitride', family: 'metamaterial', rho: 3200, E: 310, sigma_y: 600,  K_IC: 6,   k: 30,  T_max: 1200, co2: 10,  cost: 20 },
   { id: 'graphene',    name: 'Graphene (monolayer eq)', family: 'metamaterial', rho: 2200, E: 1000, sigma_y: 130000, K_IC: 15, k: 3000, T_max: 600, co2: 100, cost: 500 },
 ];
 
@@ -76,36 +76,38 @@ export function performanceIndex(mat, index) {
 }
 
 export const PERFORMANCE_INDICES = [
-  { id: 'E/rho',           label: 'Stiff Tie',    formula: 'E/rho',           slope: 1,    axis: 'E' },
-  { id: 'E^0.5/rho',       label: 'Stiff Beam',   formula: 'E^(1/2)/rho',     slope: 0.5,  axis: 'E' },
-  { id: 'E^0.333/rho',     label: 'Stiff Plate',  formula: 'E^(1/3)/rho',     slope: 1/3,  axis: 'E' },
-  { id: 'sigma_y/rho',     label: 'Strong Tie',   formula: 'sigma_y/rho',     slope: 1,    axis: 'sigma_y' },
-  { id: 'sigma_y^0.667/rho', label: 'Strong Beam', formula: 'sigma_y^(2/3)/rho', slope: 2/3, axis: 'sigma_y' },
-  { id: 'sigma_y^0.5/rho', label: 'Strong Plate', formula: 'sigma_y^(1/2)/rho', slope: 0.5, axis: 'sigma_y' },
+  { id: 'E/rho',             label: 'Stiff Tie',    formula: 'E/rho',             slope: 1,    axis: 'E',       unit: 'Pa/(kg/m^3)' },
+  { id: 'E^0.5/rho',         label: 'Stiff Beam',   formula: 'E^(1/2)/rho',       slope: 0.5,  axis: 'E',       unit: 'Pa^(1/2)/(kg/m^3)' },
+  { id: 'E^0.333/rho',       label: 'Stiff Plate',  formula: 'E^(1/3)/rho',       slope: 1/3,  axis: 'E',       unit: 'Pa^(1/3)/(kg/m^3)' },
+  { id: 'sigma_y/rho',       label: 'Strong Tie',   formula: 'sigma_y/rho',       slope: 1,    axis: 'sigma_y', unit: 'Pa/(kg/m^3)' },
+  { id: 'sigma_y^0.667/rho', label: 'Strong Beam',  formula: 'sigma_y^(2/3)/rho', slope: 2/3,  axis: 'sigma_y', unit: 'Pa^(2/3)/(kg/m^3)' },
+  { id: 'sigma_y^0.5/rho',   label: 'Strong Plate', formula: 'sigma_y^(1/2)/rho', slope: 0.5,  axis: 'sigma_y', unit: 'Pa^(1/2)/(kg/m^3)' },
 ];
 
 /**
  * Rank materials by a performance index (descending).
  * @param {string} index - performance index id
+ * @param {Array} materials - optional subset of materials (defaults to MATERIALS)
  * @returns {Array} sorted array of { material, value }
  */
-export function rankByIndex(index) {
-  return MATERIALS
+export function rankByIndex(index, materials = MATERIALS) {
+  return materials
     .map(mat => ({ material: mat, value: performanceIndex(mat, index) }))
     .sort((a, b) => b.value - a.value);
 }
 
 /**
- * Extract Pareto-optimal materials for a two-objective minimization.
+ * Extract Pareto-optimal materials for a two-objective optimization.
  * Objectives: minimize rho, maximize E (stiffness-to-weight)
- * @param {string} xAxis - 'rho' | 'E' | 'sigma_y' | 'K_IC'
- * @param {string} yAxis - 'rho' | 'E' | 'sigma_y' | 'K_IC'
+ * @param {string} xAxis - 'rho' | 'E' | 'sigma_y' | 'K_IC' | 'co2' | 'cost'
+ * @param {string} yAxis - 'rho' | 'E' | 'sigma_y' | 'K_IC' | 'co2' | 'cost'
  * @param {boolean} minimizeX - true to minimize x, false to maximize
  * @param {boolean} minimizeY - true to minimize y, false to maximize
+ * @param {Array} materials - optional subset of materials (defaults to MATERIALS)
  * @returns {Array} Pareto-optimal materials
  */
-export function paretoFrontier(xAxis = 'rho', yAxis = 'E', minimizeX = true, minimizeY = false) {
-  const points = MATERIALS.map(m => ({
+export function paretoFrontier(xAxis = 'rho', yAxis = 'E', minimizeX = true, minimizeY = false, materials = MATERIALS) {
+  const points = materials.map(m => ({
     material: m,
     x: m[xAxis],
     y: m[yAxis],
@@ -179,10 +181,11 @@ export function isoLine(index, indexValue, xMin, xMax, steps = 50, yUnitScale = 
 
 /**
  * Rank materials by embodied CO2 (ascending, lowest first) for eco-conscious selection.
+ * @param {Array} materials - optional subset of materials (defaults to MATERIALS)
  * @returns {Array} sorted array of { material, co2, rank }
  */
-export function ecoRank() {
-  return MATERIALS
+export function ecoRank(materials = MATERIALS) {
+  return materials
     .map(m => ({ material: m, co2: m.co2 }))
     .sort((a, b) => a.co2 - b.co2)
     .map((entry, i) => ({ ...entry, rank: i + 1 }));

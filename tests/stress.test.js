@@ -288,6 +288,26 @@ test('analyzeThreePointBend throws for zero height', () => {
   assert.throws(() => analyzeThreePointBend({ ...bendParams, h: 0 }), /h must be/);
 });
 
+test('analyzeCantilever throws for negative crackLength', () => {
+  assert.throws(() => analyzeCantilever({ ...cantileverParams, K_IC: 29, crackLength: -1 }), /crackLength must be >= 0/);
+});
+
+test('analyzeThreePointBend throws for negative crackLength', () => {
+  assert.throws(() => analyzeThreePointBend({ ...bendParams, K_IC: 29, crackLength: -0.5 }), /crackLength must be >= 0/);
+});
+
+test('fractureScreening throws for negative crackLength', () => {
+  const analysis = analyzeCantilever(cantileverParams);
+  assert.throws(() => fractureScreening(analysis, 29, -2), /crackLength must be >= 0/);
+});
+
+test('zero crackLength produces zero K_I and passes fracture check without NaN', () => {
+  const r = analyzeCantilever({ ...cantileverParams, K_IC: 29, crackLength: 0 });
+  assert.equal(r.K_I, 0);
+  assert.ok(!Number.isNaN(r.fractureSF));
+  assert.ok(r.fracturePass);
+});
+
 // ---------------------------------------------------------------------------
 // Zero Load Tests
 // ---------------------------------------------------------------------------

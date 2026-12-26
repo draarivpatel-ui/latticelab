@@ -40,14 +40,14 @@ LatticeLab unifies all four analysis domains in a single HTML page that runs ent
 - One-click printable material spec sheets
 
 ### 2. Cellular Lattice Designer
-- Three architecture classes with exact Gibson-Ashby exponents:
-  - Bending-dominated (n=2, m=1.5): Kelvin cells, cubic foams
-  - Stretching-dominated (n=1, m=1): Octet-truss
-  - TPMS Gyroid (n=1.6, m=1.35): Smooth minimal surfaces
+- Three architecture classes with exact Gibson-Ashby / Deshpande-Ashby-Fleck exponents:
+  - Bending-dominated (n=2, m=1.5, p=2): Kelvin cells, cubic foams
+  - Stretching-dominated (n=1, m=1, p=2): Octet-truss with Euler strut buckling
+  - TPMS Gyroid (n=1.6, m=1.35, p=1.8): Smooth minimal surfaces
 - Relative density sweep from 0.05 to 0.80
-- Build-orientation anisotropy knockdown (XY vs Z)
-- Outputs: effective modulus, strength, buckling stress, scaled fracture toughness K_IC*, density-dependent crush energy absorption (Gibson-Ashby densification model), specific properties, embodied CO2
-- "Send Lattice to Stress Tab" button for seamless workflow from lattice design to structural verification
+- Build-orientation anisotropy knockdown (XY vs Z) applied to modulus, strength, and buckling stress
+- Outputs: effective modulus, strength, buckling stress, scaled fracture toughness K_IC*, density-dependent crush energy absorption (Gibson-Ashby densification model), specific properties with explicit engineering units, embodied CO2
+- "Send Lattice to Stress Tab" button for seamless workflow from lattice design to structural verification with preserved material CO2 intensity
 
 ### 3. Composite Halpin-Tsai Lab
 - Longitudinal modulus E_1 with fiber aspect ratio dependence
@@ -74,25 +74,26 @@ LatticeLab unifies all four analysis domains in a single HTML page that runs ent
 |-----------|---------------|
 | No external URLs | All CSS, JS, and fonts are local. SVG rendering via native browser APIs. |
 | No CDNs | No Chart.js, D3, Tailwind, or Google Fonts. Hand-rolled SVG charts. |
-| Offline-first | Single HTML file + ES modules. Served over HTTP via any static server (ES modules require HTTP, not file://). |
-| Deterministic | Zero `Math.random()`. All 270 tests produce identical results every run. |
+| Offline-first | Single HTML file + ES modules + cache-first precaching Service Worker (`sw.js`) for offline reloads. |
+| Deterministic | Zero `Math.random()`. All 284 tests produce identical results every run. |
 | CPU-light | No browser automation. Tests run via Node built-in `node --test`. |
 
 ### File Structure
 
 ```
 index.html          Application shell with 4 tab panels
-styles.css          Light/dark theme with CSS custom properties
-js/app.js           UI controller (SVG chart rendering)
+styles.css          Light/dark theme, responsive mobile layout with CSS custom properties
+sw.js               Cache-first precaching Service Worker (latticelab-v2)
+js/app.js           UI controller, SVG chart rendering, SW registration
 src/engine/
   ashby.js          Materials DB (25 materials), 6 performance indices, Pareto, ecoRank
-  lattice.js        Gibson-Ashby scaling, crush energy model, scaled K_IC
+  lattice.js        Gibson-Ashby scaling, Euler strut buckling, crush energy model, scaled K_IC
   composite.js      Halpin-Tsai E1/E2, Voigt/Reuss bounds, Tsai-Pagano (3/8+5/8)
   stress.js         Cantilever/3-point bend, Von Mises, unified verdict
   presets.js        4 presets, CSV/JSON/HTML export generators
   export.js         Browser download helpers
-scripts/check.js    Project hygiene verification (Syntax, URLs, paths, dashes)
-tests/              270 deterministic tests across 7 files
+scripts/check.js    Project hygiene verification (158 checks: syntax, URLs, paths, dashes)
+tests/              284 deterministic tests across 7 files
 LICENSE             MIT License
 ```
 
@@ -125,33 +126,34 @@ LICENSE             MIT License
 
 ## Verification
 
-### Test Suite: 270 Deterministic Tests
+### Test Suite: 284 Deterministic Tests
 
 ```
 npm test
-# tests 270
-# pass 270
+# tests 284
+# pass 284
 # fail 0
 ```
 
 | Test File | Tests | Key Coverage |
 |-----------|-------|-------------|
-| ashby.test.js | 40 | DB integrity, all 6 indices, ranking, Pareto optimality, iso-lines |
-| lattice.test.js | 42 | Scaling exponents, monotonicity, stretching > bending, anisotropy |
+| ashby.test.js | 40 | DB integrity, family taxonomy, all 6 indices with units, ranking, Pareto optimality, iso-lines |
+| lattice.test.js | 44 | Scaling exponents, Euler strut buckling (p=2) and Z-orientation knockdown, monotonicity, stretching > bending, anisotropy |
 | composite.test.js | 41 | Voigt/Reuss bounds at 101 V_f points, endpoint limits, exact values |
-| stress.test.js | 51 | Exact stress/deflection values, Von Mises, scaling laws, edge cases |
-| presets.test.js | 38 | All 4 presets, export formats, spec sheets, determinism |
-| project.test.js | 20 | No external URLs, no randomness, no absolute paths, hygiene |
-| regression.test.js | 38 | Audit fix regressions: unified verdict, iso-line units, Tsai-Pagano, energy model, ecoRank |
+| stress.test.js | 55 | Exact stress/deflection values, Von Mises, negative/zero crackLength guards, scaling laws, edge cases |
+| presets.test.js | 38 | All 4 presets, export formats, unit-complete spec sheets, determinism |
+| project.test.js | 21 | No external URLs, no randomness, no absolute paths, sw.js verification, hygiene |
+| regression.test.js | 45 | Audit fix regressions: unified verdict, iso-line units, Tsai-Pagano, energy model, ecoRank, Tough Judge P0/P1 fixes |
 
 ### Project Checks
 
 ```
 npm run check
+# Results: 158 passed, 0 failed
 # All checks passed.
 ```
 
-Verifies: JS syntax (node --check), zero external URLs, zero randomness, .nojekyll 0 bytes, zero absolute user paths, zero em/en dashes in docs, AI disclosure present, all required files exist.
+Verifies: JS syntax (node --check, including sw.js), zero external URLs, zero randomness, .nojekyll 0 bytes, zero absolute user paths, zero em/en dashes in docs, AI disclosure present, all required files exist.
 
 ---
 
@@ -171,8 +173,8 @@ Live hosted version: https://aariv.xyz/latticelab/
 
 ### Tests
 ```bash
-npm test        # 270 tests via node --test
-npm run check   # Project hygiene verification
+npm test        # 284 tests via node --test
+npm run check   # 158 project hygiene checks
 ```
 
 ### Requirements
@@ -199,13 +201,13 @@ LatticeLab directly addresses the Future Materials theme through:
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance. AI coding tools (Mistral Vibe, built on Mistral AI models) assisted with implementing the codebase, including the materials database, engineering equation implementations, user interface, test suite, and documentation, through collaborative interaction with the human developer. Automated unit tests (270 tests via `node --test`) and project hygiene checks (`node scripts/check.js`) verified the calculations and code quality. The human developer directed project scope, selected materials, and made final decisions on features and documentation.
+This project was developed with AI assistance. AI coding tools (Mistral Vibe, built on Mistral AI models) assisted with implementing the codebase, including the materials database, engineering equation implementations, user interface, test suite, and documentation, through collaborative interaction with the human developer. Automated unit tests (284 tests via `node --test`) and project hygiene checks (158 checks via `node scripts/check.js`) verified the calculations and code quality. The human developer directed project scope, selected materials, and made final decisions on features and documentation.
 
 Specific AI contributions:
 - Curated 25-material property database from published literature values
 - Implemented Ashby, Gibson-Ashby, Halpin-Tsai, Tsai-Pagano, and Euler-Bernoulli beam equations
 - Built SVG-based interactive visualizations with zero external dependencies
-- Authored 270 deterministic unit tests with exact value verification
+- Authored 284 deterministic unit tests with exact value verification
 - Written project documentation and this submission pack
 
 All engineering formulas are standard published models. Material properties are representative literature values for educational and demonstration purposes.
@@ -221,5 +223,5 @@ Built by draarivpatel-ui for the Future Materials Hackathon 2026.
 ## Links
 
 - **Live Demo**: https://aariv.xyz/latticelab/
-- **Repository**: Local git repository on `main` branch
+- **Repository**: https://github.com/draarivpatel-ui/latticelab
 - **Devpost**: https://future-materials.devpost.com/

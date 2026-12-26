@@ -54,6 +54,7 @@ export function unifiedVerdict({ yieldSF, bucklingStress, appliedStress, fractur
  */
 export function analyzeCantilever({ L, b, h, F, E, sigmaY, rho, bucklingStress = null, K_IC = null, crackLength = 1.0, deflectionLimit = null }) {
   validateBeamParams({ L, b, h, F, E, sigmaY, rho });
+  validateCrackLength(crackLength);
 
   // Cross-section properties (rectangular)
   const A = b * h;                    // area (mm^2)
@@ -162,6 +163,7 @@ export function analyzeCantilever({ L, b, h, F, E, sigmaY, rho, bucklingStress =
  */
 export function analyzeThreePointBend({ L, b, h, F, E, sigmaY, rho, bucklingStress = null, K_IC = null, crackLength = 1.0, deflectionLimit = null }) {
   validateBeamParams({ L, b, h, F, E, sigmaY, rho });
+  validateCrackLength(crackLength);
 
   // Cross-section properties
   const A = b * h;
@@ -288,6 +290,7 @@ export function stressProfile({ L, b, h, F, E, sigmaY, rho }, loadCase = 'cantil
  * @returns {object} screening results
  */
 export function fractureScreening(analysis, K_IC, crackLength = 1.0) {
+  validateCrackLength(crackLength);
   // Stress intensity factor: K_I = sigma * sqrt(pi * a)
   // sigma in MPa, a in mm -> convert a to m: a_m = a / 1000
   const a_m = crackLength / 1000;
@@ -308,6 +311,12 @@ export function fractureScreening(analysis, K_IC, crackLength = 1.0) {
 // ---------------------------------------------------------------------------
 // Validation
 // ---------------------------------------------------------------------------
+
+function validateCrackLength(crackLength) {
+  if (typeof crackLength !== 'number' || isNaN(crackLength) || crackLength < 0) {
+    throw new Error(`crackLength must be >= 0, got ${crackLength}`);
+  }
+}
 
 function validateBeamParams({ L, b, h, F, E, sigmaY, rho }) {
   const params = { L, b, h, F, E, sigmaY, rho };
