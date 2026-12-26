@@ -230,6 +230,7 @@ const requiredFiles = [
   'package.json', 'index.html', 'styles.css', 'sw.js', 'js/app.js',
   'src/engine/ashby.js', 'src/engine/lattice.js', 'src/engine/composite.js',
   'src/engine/stress.js', 'src/engine/presets.js', 'src/engine/export.js',
+  'src/engine/takeaway.js',
   'scripts/check.js', 'README.md', 'DEVPOST_SUBMISSION_PACK.md', '.nojekyll',
   'LICENSE',
 ];

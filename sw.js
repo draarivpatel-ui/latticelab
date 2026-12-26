@@ -4,7 +4,7 @@
  * Scoped cache cleanup only removes older latticelab-* caches.
  */
 
-const CACHE_NAME = 'latticelab-v2';
+const CACHE_NAME = 'latticelab-v3';
 
 const PRECACHE_ASSETS = [
   './',
@@ -17,6 +17,7 @@ const PRECACHE_ASSETS = [
   './src/engine/stress.js',
   './src/engine/presets.js',
   './src/engine/export.js',
+  './src/engine/takeaway.js',
 ];
 
 self.addEventListener('install', (event) => {

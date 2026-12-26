@@ -8,10 +8,11 @@
   --bg-card: #1a1f2e;
   --text-primary: #e6edf3;
   --text-secondary: #8b949e;
-  --text-muted: #6e7681;
-  --accent: #e94560;
-  --accent-hover: #ff6b81;
-  --accent-dim: #c73e54;
+  --text-muted: #8f99a3;
+  --accent: #ff7a90;
+  --accent-hover: #ff9db1;
+  --accent-dim: #f2607a;
+  --on-accent: #0d1117;
   --border: #30363d;
   --border-light: #21262d;
   --success: #3fb950;
@@ -33,10 +34,11 @@
   --bg-card: #ffffff;
   --text-primary: #1f2328;
   --text-secondary: #656d76;
-  --text-muted: #8c959f;
+  --text-muted: #5f6771;
   --accent: #cf222e;
-  --accent-hover: #e94560;
+  --accent-hover: #a40e26;
   --accent-dim: #a40e26;
+  --on-accent: #ffffff;
   --border: #d0d7de;
   --border-light: #eaeef2;
   --success: #1a7f37;
@@ -105,6 +107,47 @@ body {
   font-weight: 500;
 }
 
+/* Live Verdict Banner */
+.verdict-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+}
+
+.verdict-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.verdict-text {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.verdict-banner[data-status="pass"] {
+  border-left-color: var(--success);
+}
+
+.verdict-banner[data-status="fail"] {
+  border-left-color: var(--danger);
+}
+
+.verdict-banner[data-status="warn"] {
+  border-left-color: var(--warning);
+}
+
 /* Buttons */
 .btn {
   padding: 8px 16px;
@@ -126,7 +169,7 @@ body {
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .btn-primary:hover {
@@ -499,12 +542,12 @@ body {
 
 .pass-badge.pass {
   background: var(--success);
-  color: #fff;
+  color: var(--bg-primary);
 }
 
 .pass-badge.fail {
   background: var(--danger);
-  color: #fff;
+  color: var(--bg-primary);
 }
 
 @media (max-width: 640px) {
@@ -517,6 +560,15 @@ body {
   .demo-toast {
     padding: 8px 16px;
     font-size: 0.8rem;
+  }
+
+  .verdict-banner {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .verdict-text {
+    font-size: 0.85rem;
   }
 
   .tab-nav {

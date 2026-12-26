@@ -26,6 +26,9 @@ import {
   exportLatticeCSV, exportCompositeCSV, generateSpecSheet, exportPresetJSON,
   downloadFile,
 } from '../src/engine/export.js';
+import {
+  ashbyTakeaway, latticeTakeaway, compositeTakeaway, stressTakeaway,
+} from '../src/engine/takeaway.js';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -76,6 +79,7 @@ function initTabs() {
       btn.setAttribute('aria-selected', 'true');
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
       document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+      renderVerdictBanner();
     });
   });
 }
@@ -98,6 +102,57 @@ function clearSvg(svg) {
 
 function getCssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// ---------------------------------------------------------------------------
+// Live Verdict Banner
+// ---------------------------------------------------------------------------
+
+function renderVerdictBanner() {
+  const banner = document.getElementById('verdict-banner');
+  const textEl = document.getElementById('verdict-text');
+  if (!banner || !textEl) return;
+
+  const activeBtn = document.querySelector('.tab-btn.active');
+  const tab = activeBtn ? activeBtn.dataset.tab : 'ashby';
+
+  let result;
+  try {
+    if (tab === 'lattice') {
+      result = latticeTakeaway({
+        material: getMaterial(latticeState.materialId),
+        relDensity: latticeState.relDensity,
+        archId: latticeState.archId,
+        orientation: latticeState.orientation,
+      });
+    } else if (tab === 'composite') {
+      result = compositeTakeaway({
+        Em: compState.Em,
+        Ef: compState.Ef,
+        Vf: compState.Vf,
+        aspectRatio: compState.aspectRatio,
+      });
+    } else if (tab === 'stress') {
+      const params = getStressParams();
+      const analysis = stressState.loadCase === 'cantilever'
+        ? analyzeCantilever(params)
+        : analyzeThreePointBend(params);
+      result = stressTakeaway(analysis);
+    } else {
+      result = ashbyTakeaway({
+        index: ashbyState.index,
+        families: ashbyState.families,
+        ecoMode: ashbyState.ecoMode,
+        xAxis: ashbyState.xAxis,
+        yAxis: ashbyState.yAxis,
+      });
+    }
+  } catch (e) {
+    result = { ok: false, status: 'warn', text: 'Adjust the inputs to see a live verdict.' };
+  }
+
+  textEl.textContent = result.text;
+  banner.dataset.status = result.status || (result.ok ? 'info' : 'warn');
 }
 
 // ---------------------------------------------------------------------------
@@ -191,6 +246,7 @@ function initAshbyTab() {
 }
 
 function renderAshbyChart() {
+  renderVerdictBanner();
   const svg = document.getElementById('ashby-chart');
   clearSvg(svg);
 
@@ -444,6 +500,7 @@ function showTooltip(e, m, tooltip) {
 }
 
 function renderAshbyRanking() {
+  renderVerdictBanner();
   const container = document.getElementById('ashby-ranking-list');
   const title = document.getElementById('ashby-ranking-title');
   container.innerHTML = '';
@@ -573,6 +630,7 @@ function sendLatticeToStress() {
 }
 
 function renderLattice() {
+  renderVerdictBanner();
   const mat = getMaterial(latticeState.materialId);
   if (!mat) return;
 
@@ -768,6 +826,7 @@ function initCompositeTab() {
 }
 
 function renderComposite() {
+  renderVerdictBanner();
   renderCompositeChart();
   renderCompositeResults();
 }
@@ -962,6 +1021,7 @@ function loadPreset(presetId) {
 }
 
 function renderStress() {
+  renderVerdictBanner();
   renderStressChart();
   renderStressResults();
 }
@@ -1000,7 +1060,7 @@ function renderStressChart() {
   title.textContent = `Von Mises Stress Distribution - ${stressState.loadCase === 'cantilever' ? 'Cantilever' : '3-Point Bend'}`;
   svg.appendChild(title);
 
-  // Panel subtitles
+  // Chart panel labels
   const beamSub = svgEl('text', { x: beamX + beamW / 2, y: beamTop - 12, 'text-anchor': 'middle', class: 'chart-label' });
   beamSub.textContent = 'Cross-Section Heatmap';
   svg.appendChild(beamSub);
@@ -1196,7 +1256,20 @@ function renderStressResults() {
 // Guided Demo
 // ---------------------------------------------------------------------------
 
+const DEMO_TABS = ['ashby', 'lattice', 'composite', 'stress'];
+const DEMO_STEP_MS = 5000;
+
+let demoTimers = [];
 let demoToastTimer = null;
+
+function clearDemoTimers() {
+  for (const t of demoTimers) clearTimeout(t);
+  demoTimers = [];
+  if (demoToastTimer) {
+    clearTimeout(demoToastTimer);
+    demoToastTimer = null;
+  }
+}
 
 function showDemoToast(message) {
   const toast = document.getElementById('demo-toast');
@@ -1206,30 +1279,42 @@ function showDemoToast(message) {
   if (demoToastTimer) clearTimeout(demoToastTimer);
   demoToastTimer = setTimeout(() => {
     toast.classList.add('hidden');
-  }, 5000);
+    demoToastTimer = null;
+  }, DEMO_STEP_MS);
+}
+
+function runDemoStep(stepIndex) {
+  const tab = DEMO_TABS[stepIndex];
+  document.querySelector(`[data-tab="${tab}"]`).click();
+
+  if (tab === 'ashby') {
+    showDemoToast('Step 1/4: Ashby Explorer - Stiff Beam E^(1/2)/rho iso-lines, Pareto frontier, and live rankings.');
+  } else if (tab === 'lattice') {
+    showDemoToast('Step 2/4: Cellular Lattice Designer - Compare bending, octet-truss, and TPMS gyroid scaling curves.');
+  } else if (tab === 'composite') {
+    showDemoToast('Step 3/4: Composite Halpin-Tsai Lab - E_1/E_2 moduli verified inside Voigt and Reuss bounds.');
+  } else if (tab === 'stress') {
+    const presetSel = document.getElementById('stress-preset');
+    const currentIdx = PRESETS.findIndex(p => p.id === presetSel.value);
+    const nextPreset = PRESETS[(currentIdx + 1) % PRESETS.length];
+    presetSel.value = nextPreset.id;
+    loadPreset(nextPreset.id);
+    showDemoToast(`Step 4/4: Stress & Fracture Check - Loaded "${nextPreset.name}" (expected ${nextPreset.expectedVerdict.toUpperCase()}).`);
+  }
 }
 
 function initDemo() {
   document.getElementById('demo-btn').addEventListener('click', () => {
-    const tabs = ['ashby', 'lattice', 'composite', 'stress'];
-    const tabIndex = tabs.findIndex(t => document.getElementById(`tab-${t}`).classList.contains('active'));
-    const nextIndex = (tabIndex + 1) % tabs.length;
-    const nextTab = tabs[nextIndex];
-    document.querySelector(`[data-tab="${nextTab}"]`).click();
+    // Clean restart: clear every pending timer and hide any visible toast,
+    // then replay the walkthrough from step 1 so re-clicking never leaves
+    // stale timers or overlapping toasts behind.
+    clearDemoTimers();
+    const toast = document.getElementById('demo-toast');
+    if (toast) toast.classList.add('hidden');
 
-    if (nextTab === 'ashby') {
-      showDemoToast('Step 1/4: Ashby Explorer - Stiff Beam E^(1/2)/rho iso-lines, Pareto frontier, and live rankings.');
-    } else if (nextTab === 'lattice') {
-      showDemoToast('Step 2/4: Cellular Lattice Designer - Compare bending, octet-truss, and TPMS gyroid scaling curves.');
-    } else if (nextTab === 'composite') {
-      showDemoToast('Step 3/4: Composite Halpin-Tsai Lab - E_1/E_2 moduli verified inside Voigt and Reuss bounds.');
-    } else if (nextTab === 'stress') {
-      const presetSel = document.getElementById('stress-preset');
-      const currentIdx = PRESETS.findIndex(p => p.id === presetSel.value);
-      const nextPreset = PRESETS[(currentIdx + 1) % PRESETS.length];
-      presetSel.value = nextPreset.id;
-      loadPreset(nextPreset.id);
-      showDemoToast(`Step 4/4: Stress & Fracture Check - Loaded "${nextPreset.name}" (expected ${nextPreset.expectedVerdict.toUpperCase()}).`);
+    runDemoStep(0);
+    for (let i = 1; i < DEMO_TABS.length; i++) {
+      demoTimers.push(setTimeout(() => runDemoStep(i), i * DEMO_STEP_MS));
     }
   });
 }

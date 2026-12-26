@@ -80,7 +80,7 @@ Existing tools are either cloud-dependent (breaking offline workflows), use blac
 latticelab-futurematerials/
 ├── index.html              # Single-page application shell
 ├── styles.css              # Light/dark theme, responsive materials-science aesthetic
-├── sw.js                   # Cache-first precaching Service Worker (latticelab-v2)
+├── sw.js                   # Cache-first precaching Service Worker (latticelab-v3)
 ├── js/
 │   └── app.js              # UI controller, SVG chart rendering, SW registration
 ├── src/
@@ -90,7 +90,8 @@ latticelab-futurematerials/
 │       ├── composite.js    # Halpin-Tsai + Voigt/Reuss bounds
 │       ├── stress.js       # Cantilever/3-point bend + Von Mises + fracture
 │       ├── presets.js      # 4 presets + CSV/JSON/HTML export
-│       └── export.js       # Browser download helpers
+│       ├── export.js       # Browser download helpers
+│       └── takeaway.js     # Live verdict banner helpers
 ├── scripts/
 │   └── check.js            # Project hygiene verification
 ├── tests/
@@ -100,7 +101,8 @@ latticelab-futurematerials/
 │   ├── stress.test.js      # Exact stress/deflection values, Von Mises
 │   ├── presets.test.js     # Preset analysis, export formats
 │   ├── project.test.js     # Hygiene: no external URLs, no randomness, etc.
-│   └── regression.test.js  # Regression tests for audit fixes
+│   ├── regression.test.js  # Regression tests for audit fixes
+│   └── takeaway.test.js    # Live verdict helpers, banner wiring, hygiene
 ├── package.json
 ├── LICENSE                 # MIT License
 ├── .nojekyll               # 0-byte file for GitHub Pages
@@ -200,7 +202,7 @@ Live hosted version: https://aariv.xyz/latticelab/
 npm test
 ```
 
-Expected output: **284 tests, 284 pass, 0 fail**
+Expected output: **321 tests, 321 pass, 0 fail**
 
 ### Running Project Checks
 
@@ -208,13 +210,13 @@ Expected output: **284 tests, 284 pass, 0 fail**
 npm run check
 ```
 
-Expected output: **158 passed, 0 failed**
+Expected output: **174 passed, 0 failed**
 
 Verifies: syntax on all JS files (including `sw.js`), zero external URLs, zero randomness, .nojekyll is 0 bytes, zero absolute user paths, zero em/en dashes in docs, AI disclosure present, all required files exist.
 
 ## Testing
 
-The test suite contains **284 deterministic unit tests** across 7 test files:
+The test suite contains **321 deterministic unit tests** across 8 test files:
 
 | Test File | Tests | Coverage |
 |-----------|-------|----------|
@@ -225,6 +227,7 @@ The test suite contains **284 deterministic unit tests** across 7 test files:
 | presets.test.js | 38 | All 4 presets, preset analysis integration, CSV/JSON export format, unit-complete spec sheet generation, determinism, no external URLs in exports |
 | project.test.js | 21 | No randomness in source, no external URLs, no absolute paths, .nojekyll 0 bytes, no em/en dashes, AI disclosure, syntax validity, sw.js precaching check, project structure |
 | regression.test.js | 45 | Regression tests for audit fixes: CO2/cost axes, ecoRank, unified verdict, iso-line units, Tsai-Pagano 3/8+5/8, crush energy model, scaled K_IC, family classification, octet buckling/anisotropy, pre-filtered Pareto/rankings, SW registration, UI/doc hygiene |
+| takeaway.test.js | 37 | Live verdict helpers for all 4 tabs, edge cases (empty filter, extreme density, failing safety factor), banner wiring, demo restart, heading hygiene |
 
 ### Test Categories
 
@@ -235,7 +238,7 @@ The test suite contains **284 deterministic unit tests** across 7 test files:
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance. AI coding tools (Mistral Vibe, built on Mistral AI models) assisted with implementing the materials database, engineering equations, user interface, test suite, and documentation through collaborative interaction with the human developer. Automated unit tests (284 tests via `node --test`) and project hygiene checks (158 checks via `node scripts/check.js`) verified the calculations and code quality. The human developer directed the project scope, selected materials, and made final decisions on features and documentation.
+This project was developed with AI assistance. AI coding tools (Mistral Vibe, built on Mistral AI models) assisted with implementing the materials database, engineering equations, user interface, test suite, and documentation through collaborative interaction with the human developer. Automated unit tests (321 tests via `node --test`) and project hygiene checks (174 checks via `node scripts/check.js`) verified the calculations and code quality. The human developer directed the project scope, selected materials, and made final decisions on features and documentation.
 
 AI coding tools contributed to:
 

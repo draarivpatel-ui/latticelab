@@ -265,12 +265,14 @@ test('sw.js exists and has valid syntax without external URLs', async () => {
   assert.ok(stat.isFile());
   execSync(`node --check "${file}"`, { stdio: 'pipe' });
   const content = readFileSync(file, 'utf-8');
-  assert.ok(content.includes("CACHE_NAME = 'latticelab-v2'"));
+  assert.ok(content.includes("CACHE_NAME = 'latticelab-v3'"));
+  assert.ok(content.includes("'./src/engine/takeaway.js'"), 'takeaway.js missing from SW precache list');
+  assert.ok(content.includes("key.startsWith('latticelab-')"), 'SW cache cleanup must stay scoped to latticelab-* prefixes');
   assert.ok(!/https?:\/\//i.test(content));
 });
 
-test('all 6 engine modules exist', () => {
-  const modules = ['ashby.js', 'lattice.js', 'composite.js', 'stress.js', 'presets.js', 'export.js'];
+test('all 7 engine modules exist', () => {
+  const modules = ['ashby.js', 'lattice.js', 'composite.js', 'stress.js', 'presets.js', 'export.js', 'takeaway.js'];
   for (const mod of modules) {
     const stat = statSync(join(rootDir, 'src', 'engine', mod));
     assert.ok(stat.isFile(), `Missing engine module: ${mod}`);

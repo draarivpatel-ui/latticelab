@@ -15,7 +15,7 @@
       <button id="theme-toggle" class="btn btn-icon" title="Toggle theme" aria-label="Toggle theme">
         <span id="theme-icon">Light</span>
       </button>
-      <button id="demo-btn" class="btn btn-primary" title="Run guided demo">Guided Demo</button>
+      <button id="demo-btn" class="btn btn-primary" title="Show me a guided tour">Show me</button>
     </div>
   </header>
 
@@ -29,6 +29,11 @@
   </nav>
 
   <main class="app-main">
+    <div id="verdict-banner" class="verdict-banner" role="status" aria-live="polite" data-status="info">
+      <span class="verdict-label">Live Verdict</span>
+      <span id="verdict-text" class="verdict-text"></span>
+    </div>
+
     <!-- Tab: Ashby Chart Explorer -->
     <section id="tab-ashby" class="tab-panel active" role="tabpanel">
       <div class="panel-grid">

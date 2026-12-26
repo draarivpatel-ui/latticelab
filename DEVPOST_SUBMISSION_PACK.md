@@ -75,7 +75,7 @@ LatticeLab unifies all four analysis domains in a single HTML page that runs ent
 | No external URLs | All CSS, JS, and fonts are local. SVG rendering via native browser APIs. |
 | No CDNs | No Chart.js, D3, Tailwind, or Google Fonts. Hand-rolled SVG charts. |
 | Offline-first | Single HTML file + ES modules + cache-first precaching Service Worker (`sw.js`) for offline reloads. |
-| Deterministic | Zero `Math.random()`. All 284 tests produce identical results every run. |
+| Deterministic | Zero `Math.random()`. All 321 tests produce identical results every run. |
 | CPU-light | No browser automation. Tests run via Node built-in `node --test`. |
 
 ### File Structure
@@ -83,7 +83,7 @@ LatticeLab unifies all four analysis domains in a single HTML page that runs ent
 ```
 index.html          Application shell with 4 tab panels
 styles.css          Light/dark theme, responsive mobile layout with CSS custom properties
-sw.js               Cache-first precaching Service Worker (latticelab-v2)
+sw.js               Cache-first precaching Service Worker (latticelab-v3)
 js/app.js           UI controller, SVG chart rendering, SW registration
 src/engine/
   ashby.js          Materials DB (25 materials), 6 performance indices, Pareto, ecoRank
@@ -92,8 +92,9 @@ src/engine/
   stress.js         Cantilever/3-point bend, Von Mises, unified verdict
   presets.js        4 presets, CSV/JSON/HTML export generators
   export.js         Browser download helpers
-scripts/check.js    Project hygiene verification (158 checks: syntax, URLs, paths, dashes)
-tests/              284 deterministic tests across 7 files
+  takeaway.js       Live verdict banner helpers (Ashby, lattice, composite, stress)
+scripts/check.js    Project hygiene verification (174 checks: syntax, URLs, paths, dashes)
+tests/              321 deterministic tests across 8 files
 LICENSE             MIT License
 ```
 
@@ -126,12 +127,12 @@ LICENSE             MIT License
 
 ## Verification
 
-### Test Suite: 284 Deterministic Tests
+### Test Suite: 321 Deterministic Tests
 
 ```
 npm test
-# tests 284
-# pass 284
+# tests 321
+# pass 321
 # fail 0
 ```
 
@@ -144,12 +145,13 @@ npm test
 | presets.test.js | 38 | All 4 presets, export formats, unit-complete spec sheets, determinism |
 | project.test.js | 21 | No external URLs, no randomness, no absolute paths, sw.js verification, hygiene |
 | regression.test.js | 45 | Audit fix regressions: unified verdict, iso-line units, Tsai-Pagano, energy model, ecoRank, Tough Judge P0/P1 fixes |
+| takeaway.test.js | 37 | Live verdict helpers for all 4 tabs, edge cases, banner and demo wiring, heading hygiene |
 
 ### Project Checks
 
 ```
 npm run check
-# Results: 158 passed, 0 failed
+# Results: 174 passed, 0 failed
 # All checks passed.
 ```
 
@@ -173,8 +175,8 @@ Live hosted version: https://aariv.xyz/latticelab/
 
 ### Tests
 ```bash
-npm test        # 284 tests via node --test
-npm run check   # 158 project hygiene checks
+npm test        # 321 tests via node --test
+npm run check   # 174 project hygiene checks
 ```
 
 ### Requirements
@@ -201,13 +203,13 @@ LatticeLab directly addresses the Future Materials theme through:
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance. AI coding tools (Mistral Vibe, built on Mistral AI models) assisted with implementing the codebase, including the materials database, engineering equation implementations, user interface, test suite, and documentation, through collaborative interaction with the human developer. Automated unit tests (284 tests via `node --test`) and project hygiene checks (158 checks via `node scripts/check.js`) verified the calculations and code quality. The human developer directed project scope, selected materials, and made final decisions on features and documentation.
+This project was developed with AI assistance. AI coding tools (Mistral Vibe, built on Mistral AI models) assisted with implementing the codebase, including the materials database, engineering equation implementations, user interface, test suite, and documentation, through collaborative interaction with the human developer. Automated unit tests (321 tests via `node --test`) and project hygiene checks (174 checks via `node scripts/check.js`) verified the calculations and code quality. The human developer directed project scope, selected materials, and made final decisions on features and documentation.
 
 Specific AI contributions:
 - Curated 25-material property database from published literature values
 - Implemented Ashby, Gibson-Ashby, Halpin-Tsai, Tsai-Pagano, and Euler-Bernoulli beam equations
 - Built SVG-based interactive visualizations with zero external dependencies
-- Authored 284 deterministic unit tests with exact value verification
+- Authored 321 deterministic unit tests with exact value verification
 - Written project documentation and this submission pack
 
 All engineering formulas are standard published models. Material properties are representative literature values for educational and demonstration purposes.
